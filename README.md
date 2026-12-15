@@ -6,6 +6,10 @@ A multiplayer mock IPL auction. Nobody needs an account.
 - **Team owners:** each franchise has its own invite code, for example `G335EF-7KQ2`. In *Users & setup → Team invite codes* you copy a team's link or show its QR code, and send it only to that team's owner. They open it on their phone, type their name, and can then bid for that team only. If a code reaches the wrong person, press **New code**: the old code stops working and anyone who joined with it is removed.
 - **Watchers:** the plain room link lets anyone follow the auction live, but they can't bid.
 
+## Data
+- **Auction pool:** the official BCCI list of 282 players (3 Dec 2026), with set numbers, set codes and base prices, in lot order. Three extra players were added on request as set 40: Rahmanullah Gurbaz, Devon Conway and Mayank Agarwal.
+- **Teams:** each franchise's retained and traded-in players with prices, purse left, squad size and overseas count, all from the official IPL auction page. The *Teams* tab shows one squad table per team. Players bought in the auction are added at the top, highlighted.
+
 ## Rules built in
 - Purses and open slots for the 10 franchises as reported after retentions (₹295.60 Cr, 66 slots, 25 overseas). You can edit them in *Users & setup*.
 - Squads must have 18 to 25 players, with at most 8 overseas.

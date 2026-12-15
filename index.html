@@ -109,6 +109,14 @@ body.client .mybar{position:sticky;bottom:8px;z-index:5;box-shadow:0 6px 24px #0
 .dot.off{background:var(--line)}
 .qr svg{width:150px;height:150px;background:#fff;border-radius:8px;display:block}
 .code{font:600 44px/1 Teko,sans-serif;letter-spacing:3px}
+.tsum{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:10px 0 14px}
+.tsum div{background:var(--bg);border-radius:10px;padding:8px 12px;font-size:13px;color:var(--mute)}
+.tsum b{display:block;font:600 30px/1 Teko,sans-serif;color:var(--ink)}
+tr.hl td{background:color-mix(in srgb,var(--c) 18%,transparent);font-weight:600}
+.new{display:inline-block;background:var(--acc);color:#fff;border-radius:6px;padding:0 6px;font-size:11px;font-weight:700;margin-left:6px;vertical-align:middle}
+.tp{border:2px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;padding:6px 10px;min-height:44px;cursor:pointer;font:600 14px Inter,sans-serif;text-align:left}
+.tp small{display:block;font-weight:400;color:var(--mute);font-size:12px}
+.tp[aria-pressed=true]{border-color:var(--c);box-shadow:inset 0 0 0 2px var(--c)}
 .banner{background:var(--acc);color:#fff;padding:8px 16px;font-size:14px;text-align:center}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
@@ -149,7 +157,7 @@ body.client .mybar{position:sticky;bottom:8px;z-index:5;box-shadow:0 6px 24px #0
    </div>
   </div>
  </section>
- <section id="v-teams" hidden><div class="row host-only" style="margin-bottom:14px"><button class="b p" data-dl="players">Download results: all players</button><button class="b" data-dl="teams">Download team summary</button><span class="note">Spreadsheet files (CSV) that open in Excel or Google Sheets.</span></div><div class="teams" id="teamcards"></div></section>
+ <section id="v-teams" hidden><div class="pick" id="tpick" style="margin-bottom:12px"></div><div id="tview" style="margin-bottom:16px"></div><div class="row host-only" style="margin-bottom:14px"><button class="b p" data-dl="players">Download results: all players</button><button class="b" data-dl="teams">Download team summary</button><span class="note">Spreadsheet files (CSV) that open in Excel or Google Sheets.</span></div><div class="teams" id="teamcards"></div></section>
  <section id="v-pool" hidden>
   <div class="panel">
    <div class="row" style="justify-content:space-between">
@@ -160,7 +168,7 @@ body.client .mybar{position:sticky;bottom:8px;z-index:5;box-shadow:0 6px 24px #0
      <button class="b host-only" id="requeue">Bring unsold back</button>
     </div>
    </div>
-   <p class="note">Sample pool for the mock, built around the reported big releases (Head, Starc, Boult, Pathirana, Deepak Chahar). Add, edit or paste your own list below.</p>
+   <p class="note">The official BCCI list of 282 players (3 Dec 2026), in lot order, plus three added players in set 40. Players come up in this order with Next player; use Put up to take anyone out of turn.</p>
    <div class="scroll"><table class="stack" id="ptable"></table></div>
   </div>
   <div class="grid2 host-only" style="margin-top:16px">
@@ -172,7 +180,6 @@ body.client .mybar{position:sticky;bottom:8px;z-index:5;box-shadow:0 6px 24px #0
      <label>Role<select id="ap-r"></select></label>
      <label>Base<select id="ap-b"></select></label>
      <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="ap-cap" checked>Capped</label>
-     <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="ap-m">Marquee</label>
      <button class="b p">Add</button>
     </form>
    </div>
@@ -250,56 +257,30 @@ body.client .mybar{position:sticky;bottom:8px;z-index:5;box-shadow:0 6px 24px #0
 <script src="vendor/qrcode.js"></script>
 <script>
 {
-const ROLES={BAT:'Batter',WK:'Wicketkeeper',AR:'All-rounder',PACE:'Fast bowler',SPIN:'Spinner'};
+const ROLES={BAT:'Batter',WK:'Wicketkeeper',AR:'All-rounder',PACE:'Fast bowler',SPIN:'Spinner',BOWL:'Bowler'};
 const BASES=[30,40,50,75,100,125,150,200];
-// short, name, colour, purse (lakh), slots open, overseas slots open, core names
-const T0=[
-['CSK','Chennai Super Kings','#f9cd05',2805,6,2,'Ruturaj Gaikwad, MS Dhoni, Sanju Samson, Shivam Dube'],
-['MI','Mumbai Indians','#1f5fbf',3025,9,2,'Rohit Sharma, Jasprit Bumrah, Suryakumar Yadav, Hardik Pandya'],
-['RCB','Royal Challengers Bengaluru','#d1171b',1415,5,1,'Virat Kohli, Rajat Patidar, Phil Salt, Josh Hazlewood'],
-['KKR','Kolkata Knight Riders','#5b3a94',4165,8,3,'Rinku Singh, Sunil Narine, Varun Chakaravarthy, Cameron Green'],
-['SRH','Sunrisers Hyderabad','#f26522',4015,7,3,'Pat Cummins, Abhishek Sharma, Heinrich Klaasen, Ishan Kishan'],
-['DC','Delhi Capitals','#2a63c9',3950,9,4,'Axar Patel, KL Rahul, Kuldeep Yadav, Tristan Stubbs'],
-['PBKS','Punjab Kings','#dd1f2d',1860,6,2,'Shreyas Iyer, Arshdeep Singh, Yuzvendra Chahal, Marco Jansen'],
-['RR','Rajasthan Royals','#ea1a85',2705,6,3,'Yashasvi Jaiswal, Riyan Parag, Ravindra Jadeja, Jofra Archer'],
-['GT','Gujarat Titans','#3b4a6b',875,3,2,'Shubman Gill, Rashid Khan, Sai Sudharsan, Jos Buttler'],
-['LSG','Lucknow Super Giants','#00a7e1',4745,7,3,'Rishabh Pant, Nicholas Pooran, Mohammed Shami, Aiden Markram']];
-// name, country, role, base lakh, capped, marquee
-const P0=[
-['Travis Head','AUS','BAT',200,1,1],['Mitchell Starc','AUS','PACE',200,1,1],['Trent Boult','NZ','PACE',200,1,1],
-['Matheesha Pathirana','SL','PACE',200,1,1],['Deepak Chahar','IND','PACE',200,1,1],['Steve Smith','AUS','BAT',200,1,1],
-['Jonny Bairstow','ENG','WK',200,1,0],['Devon Conway','NZ','BAT',200,1,0],['Ben Duckett','ENG','BAT',200,1,0],
-['Jake Fraser-McGurk','AUS','BAT',100,1,0],['Rilee Rossouw','SA','BAT',150,1,0],['Pathum Nissanka','SL','BAT',100,1,0],
-['Brandon King','WI','BAT',100,1,0],['Prithvi Shaw','IND','BAT',75,1,0],['Mayank Agarwal','IND','BAT',75,1,0],
-['Sarfaraz Khan','IND','BAT',75,1,0],['Shai Hope','WI','WK',150,1,0],['Finn Allen','NZ','WK',150,1,0],
-['Kusal Mendis','SL','WK',100,1,0],['Rahmanullah Gurbaz','AFG','WK',150,1,0],['KS Bharat','IND','WK',75,1,0],
-['Daryl Mitchell','NZ','AR',200,1,0],['Jason Holder','WI','AR',200,1,0],['Moeen Ali','ENG','AR',200,1,0],
-['Michael Bracewell','NZ','AR',150,1,0],['Sikandar Raza','ZIM','AR',100,1,0],['Mitchell Owen','AUS','AR',100,1,0],
-['Aaron Hardie','AUS','AR',100,1,0],['Vijay Shankar','IND','AR',50,1,0],
-['Mark Wood','ENG','PACE',200,1,0],['Gerald Coetzee','SA','PACE',150,1,0],['Alzarri Joseph','WI','PACE',150,1,0],
-['Spencer Johnson','AUS','PACE',150,1,0],['Fazalhaq Farooqi','AFG','PACE',150,1,0],['Naveen-ul-Haq','AFG','PACE',150,1,0],
-['Umesh Yadav','IND','PACE',200,1,0],['Navdeep Saini','IND','PACE',75,1,0],['Mohit Sharma','IND','PACE',75,1,0],
-['Ishant Sharma','IND','PACE',75,1,0],['Chetan Sakariya','IND','PACE',75,1,0],['Kartik Tyagi','IND','PACE',50,1,0],
-['Adam Zampa','AUS','SPIN',200,1,0],['Maheesh Theekshana','SL','SPIN',150,1,0],['Mujeeb Ur Rahman','AFG','SPIN',150,1,0],
-['Rahul Chahar','IND','SPIN',100,1,0],['Karn Sharma','IND','SPIN',50,1,0],
-['Prashant Veer','IND','AR',50,0,0],['Mukesh Choudhary','IND','PACE',30,0,0],['Rajvardhan Hangargekar','IND','AR',30,0,0],
-['Andre Siddarth','IND','BAT',30,0,0],['Vansh Bedi','IND','WK',30,0,0],['Avanish Aravelly','IND','WK',30,0,0],
-['Abdul Basith','IND','AR',30,0,0],['Arpit Guleria','IND','PACE',30,0,0]];
-
-const KEY='ipl27-goa-v1';
+// Official data from iplt20.com auction feed and the BCCI auction list of 3 Dec 2026.
+// Teams: short, name, colour, purse left (lakh), players in squad, overseas in squad, spent on retentions (lakh),
+//   retained/traded players [name, country, overseas, role, price (lakh), traded]
+const T0=[["CSK","Chennai Super Kings","#f9cd05",2805,19,6,10195,[["Ruturaj Gaikwad","India",0,"BAT",1800,0],["Sanju Samson","India",0,"WK",1800,0],["Kartik Sharma","India",0,"BAT",1420,0],["Shivam Dube","India",0,"AR",1200,0],["Noor Ahmad","Afghanistan",1,"BOWL",1000,0],["Liam Livingstone","England",1,"BAT",600,1],["Rahul Chahar","India",0,"BOWL",520,0],["Anshul Kamboj","India",0,"BOWL",340,0],["Jack Edwards","Australia",1,"AR",300,1],["Dewald Brevis","South Africa",1,"BAT",220,0],["Gurjapneet Singh","India",0,"BOWL",220,0],["Akeal Hosein","West Indies",1,"BOWL",200,0],["Jamie Overton","England",1,"AR",150,0],["Sarfaraz Khan","India",0,"BAT",75,0],["Ayush Mhatre","India",0,"BAT",30,0],["Mukesh Choudhary","India",0,"BOWL",30,0],["Ramakrishna Ghosh","India",0,"BAT",30,0],["Shreyas Gopal","India",0,"AR",30,0],["Urvil Patel","India",0,"WK",30,0]]],["MI","Mumbai Indians","#1f5fbf",3025,16,6,9975,[["Arshdeep Singh","India",0,"BOWL",1800,1],["Jasprit Bumrah","India",0,"BOWL",1800,0],["Suryakumar Yadav","India",0,"BAT",1635,0],["Rohit Sharma","India",0,"BAT",1630,0],["Tilak Varma","India",0,"BAT",800,0],["Naman Dhir","India",0,"BAT",525,0],["Will Jacks","England",1,"BAT",525,0],["Sherfane Rutherford","West Indies",1,"BAT",260,0],["Mitch Santner","New Zealand",1,"AR",200,0],["Shardul Thakur","India",0,"BOWL",200,0],["Quinton de Kock","South Africa",1,"WK",100,0],["Ryan Rickelton","South Africa",1,"WK",100,0],["Corbin Bosch","South Africa",1,"AR",75,0],["Ashwani Kumar","India",0,"BOWL",30,0],["Raghu Sharma","India",0,"BOWL",30,0],["Raj Bawa","India",0,"AR",30,0]]],["RCB","Royal Challengers Bengaluru","#d1171b",1415,20,7,11585,[["Virat Kohli","India",0,"BAT",2100,0],["Josh Hazlewood","Australia",1,"BOWL",1250,0],["Phil Salt","England",1,"BAT",1150,0],["Jitesh Sharma","India",0,"WK",1100,0],["Rajat Patidar","India",0,"BAT",1100,0],["Bhuvneshwar Kumar","India",0,"BOWL",1075,0],["Venkatesh Iyer","India",0,"BAT",700,0],["Rasikh Dar","India",0,"BOWL",600,0],["Krunal Pandya","India",0,"AR",575,0],["Yash Dayal","India",0,"BOWL",500,0],["Tim David","Australia",1,"BAT",300,0],["Suyash Sharma","India",0,"BOWL",260,0],["Devdutt Padikkal","India",0,"BAT",200,0],["Jacob Duffy","New Zealand",1,"BOWL",200,0],["Nuwan Thushara","Sri Lanka",1,"BOWL",160,0],["Romario Shepherd","West Indies",1,"AR",150,0],["Jordan Cox","England",1,"BAT",75,0],["Abhinandan Singh","India",0,"BOWL",30,0],["Kanishk Chouhan","India",0,"BOWL",30,0],["Vicky Ostwal","India",0,"BOWL",30,0]]],["KKR","Kolkata Knight Riders","#5b3a94",4165,17,5,8835,[["Cameron Green","Australia",1,"BAT",2520,0],["Rinku Singh","India",0,"BAT",1300,0],["Sunil Narine","West Indies",1,"BOWL",1200,0],["Varun Chakaravarthy","India",0,"BOWL",1200,0],["Harshit Rana","India",0,"BOWL",400,0],["Ramandeep Singh","India",0,"BAT",400,0],["Angkrish Raghuvanshi","India",0,"BAT",300,0],["Finn Allen","New Zealand",1,"BAT",200,0],["Vaibhav Arora","India",0,"BOWL",180,0],["Rovman Powell","West Indies",1,"BAT",150,0],["Tim Seifert","New Zealand",1,"WK",150,0],["Manish Pandey","India",0,"BAT",75,0],["Anukul Roy","India",0,"AR",40,0],["Kartik Tyagi","India",0,"BOWL",30,0],["Prashant Solanki","India",0,"BOWL",30,0],["Sarthak Ranjan","India",0,"BAT",30,0],["Saurabh Dubey","India",0,"BOWL",30,0]]],["SRH","Sunrisers Hyderabad","#f26522",4015,18,5,8985,[["Heinrich Klaasen","South Africa",1,"WK",2300,0],["Pat Cummins","Australia",1,"BOWL",1800,0],["Abhishek Sharma","India",0,"BAT",1400,0],["Ishan Kishan","India",0,"WK",1125,0],["Nitish Kumar Reddy","India",0,"AR",600,0],["Thangarasu Natarajan","India",0,"BOWL",500,1],["Khaleel Ahmed","India",0,"BOWL",480,1],["Nathan Ellis","Australia",1,"BOWL",200,1],["Salil Arora","India",0,"WK",150,0],["Eshan Malinga","Sri Lanka",1,"BOWL",120,0],["Brydon Carse","England",1,"AR",100,0],["Aniket Verma","India",0,"BAT",30,0],["Harsh Dubey","India",0,"BOWL",30,0],["Krains Fuletra","India",0,"BOWL",30,0],["Praful Hinge","India",0,"BOWL",30,0],["Ravichandran Smaran","India",0,"BAT",30,0],["Sakib Hussain","India",0,"BOWL",30,0],["Shivang Kumar","India",0,"BOWL",30,0]]],["DC","Delhi Capitals","#2a63c9",3950,16,4,9050,[["Axar Patel","India",0,"AR",1650,0],["Rishabh Pant","India",0,"WK",1500,1],["KL Rahul","India",0,"BAT",1400,0],["Tristan Stubbs","South Africa",1,"BAT",1000,0],["Auqib Nabi","India",0,"BOWL",840,0],["Mukesh Kumar","India",0,"BOWL",800,0],["Ashutosh Sharma","India",0,"BAT",380,0],["David Miller","South Africa",1,"BAT",200,0],["Kyle Jamieson","New Zealand",1,"BOWL",200,0],["Lungi Ngidi","South Africa",1,"BOWL",200,0],["Sameer Rizvi","India",0,"BAT",95,0],["Prithvi Shaw","India",0,"BAT",75,0],["Vipraj Nigam","India",0,"BOWL",50,0],["Madhav Tiwari","India",0,"BAT",40,0],["Zeeshan Ansari","India",0,"BOWL",40,1],["Tripurana Vijay","India",0,"BOWL",30,0]]],["PBKS","Punjab Kings","#dd1f2d",1860,19,6,11140,[["Shreyas Iyer","India",0,"BAT",2675,0],["Hardik Pandya","India",0,"AR",1800,1],["Yuzvendra Chahal","India",0,"BOWL",1800,0],["Marcus Stoinis","Australia",1,"BAT",1100,0],["Marco Jansen","South Africa",1,"AR",700,0],["Shashank Singh","India",0,"BAT",550,0],["Ben Dwarshuis","Australia",1,"BOWL",440,0],["Prabhsimran Singh","India",0,"WK",400,0],["Priyansh Arya","India",0,"BAT",380,0],["Cooper Connolly","Australia",1,"BAT",300,0],["Azmatullah Omarzai","Afghanistan",1,"AR",240,0],["Vijaykumar Vyshak","India",0,"BOWL",180,0],["Yash Thakur","India",0,"BOWL",160,0],["Harpreet Brar","India",0,"BOWL",150,0],["Gurnoor Brar","India",0,"BOWL",130,1],["Vishnu Vinod","India",0,"BAT",95,0],["Xavier Bartlett","Australia",1,"BOWL",80,0],["Harnoor Singh","India",0,"BAT",30,0],["Musheer Khan","India",0,"BAT",30,0]]],["RR","Rajasthan Royals","#ea1a85",2705,19,5,10295,[["Yashasvi Jaiswal","India",0,"BAT",1800,0],["Dhruv Jurel","India",0,"WK",1400,0],["Ravindra Jadeja","India",0,"AR",1400,0],["Riyan Parag","India",0,"AR",1400,0],["Jofra Archer","England",1,"BOWL",1250,0],["Mohammad Shami","India",0,"BOWL",800,1],["Ravi Bishnoi","India",0,"BOWL",720,0],["Sandeep Sharma","India",0,"BOWL",400,0],["Nandre Burger","South Africa",1,"BOWL",350,0],["Dasun Shanaka","Sri Lanka",1,"BAT",200,0],["Vaibhav Sooryavanshi","India",0,"BAT",110,0],["Donovan Ferreira","South Africa",1,"BAT",100,0],["Sushant Mishra","India",0,"BOWL",90,0],["Shubham Dubey","India",0,"BAT",80,0],["Manimaran Siddharth","India",0,"BOWL",75,1],["Aman Rao","India",0,"BAT",30,0],["Brijesh Sharma","India",0,"BOWL",30,0],["Lhuan-dré Pretorius","South Africa",1,"BAT",30,0],["Yash Punja","India",0,"BAT",30,0]]],["GT","Gujarat Titans","#3b4a6b",875,22,6,12125,[["Rashid Khan","Afghanistan",1,"BOWL",1800,0],["Shubman Gill","India",0,"BAT",1650,0],["Jos Buttler","England",1,"WK",1575,0],["Mohammed Siraj","India",0,"BOWL",1225,0],["Kagiso Rabada","South Africa",1,"BOWL",1075,0],["Prasidh Krishna","India",0,"BOWL",950,0],["Sai Sudharsan","India",0,"AR",850,0],["Jason Holder","West Indies",1,"AR",700,0],["Harshal Patel","India",0,"BOWL",400,1],["Rahul Tewatia","India",0,"BAT",400,0],["Washington Sundar","India",0,"AR",320,0],["Glenn Phillips","New Zealand",1,"BAT",200,0],["Sai Kishore","India",0,"BOWL",200,0],["Tom Banton","England",1,"BAT",200,0],["Arshad Khan","India",0,"BOWL",130,0],["Suryansh Shedge","India",0,"BAT",100,1],["Ashok Sharma","India",0,"BOWL",90,0],["Jayant Yadav","India",0,"AR",75,0],["Kumar Kushagra","India",0,"WK",65,0],["Anuj Rawat","India",0,"WK",30,0],["Manav Suthar","India",0,"BOWL",30,0],["Nishant Sindhu","India",0,"BAT",30,0]]],["LSG","Lucknow Super Giants","#00a7e1",4745,18,5,8255,[["Nicholas Pooran","West Indies",1,"WK",2100,0],["Kuldeep Yadav","India",0,"BOWL",1325,1],["Mayank Yadav","India",0,"BOWL",1100,0],["Josh Inglis","Australia",1,"WK",860,0],["Abdul Samad","India",0,"BAT",420,0],["Ayush Badoni","India",0,"BAT",400,0],["Mohsin Khan","India",0,"BOWL",400,0],["Mitch Marsh","Australia",1,"BAT",340,0],["Mukul Choudhary","India",0,"BAT",260,0],["Sam Curran","England",1,"AR",240,1],["Shahbaz Ahmed","India",0,"AR",240,0],["Akshat Raghuwanshi","India",0,"BAT",220,0],["Aiden Markram","South Africa",1,"BAT",200,0],["Akash Singh","India",0,"BOWL",30,0],["Arjun Tendulkar","India",0,"BOWL",30,0],["Arshin Kulkarni","India",0,"BAT",30,0],["Digvesh Singh Rathi","India",0,"BOWL",30,0],["Prince Yadav","India",0,"BOWL",30,0]]]];
+// Auction pool: list sr no, set no, set code, name, country, overseas, role, base (lakh), capped
+const P0=[[1,1,"BA1","Bevon Jacobs","New Zealand",1,"BAT",200,1],[2,1,"BA1","Daryl Mitchell","New Zealand",1,"BAT",200,1],[3,1,"BA1","Jake Fraser-McGurk","Australia",1,"BAT",200,1],[4,1,"BA1","Karun Nair","India",0,"BAT",75,1],[5,1,"BA1","Pathum Nissanka","Sri Lanka",1,"BAT",75,1],[6,1,"BA1","Shimron Hetmyer","West Indies",1,"BAT",200,1],[7,1,"BA1","Sineth Jayawardena","Sri Lanka",1,"BAT",75,1],[8,2,"AL1","Ben Stokes","England",1,"AR",200,1],[9,2,"AL1","Deepak Hooda","India",0,"AR",75,1],[10,2,"AL1","Dian Forrester","South Africa",1,"AR",75,1],[11,2,"AL1","Duan Jansen","South Africa",1,"AR",100,1],[12,2,"AL1","Nathan Smith","New Zealand",1,"AR",100,1],[13,2,"AL1","Rachin Ravindra","New Zealand",1,"AR",200,1],[14,2,"AL1","Shamar Springer","West Indies",1,"AR",75,1],[15,2,"AL1","Wanindu Hasaranga","Sri Lanka",1,"AR",200,1],[16,3,"WK1","Connor Esterhuizen","South Africa",1,"WK",75,1],[17,3,"WK1","Kusal Mendis","Sri Lanka",1,"WK",100,1],[18,3,"WK1","Rahul Tripathi","India",0,"WK",75,1],[19,3,"WK1","Shai Hope","West Indies",1,"WK",200,1],[20,4,"FA1","Akash Deep","India",0,"PACE",100,1],[21,4,"FA1","Anrich Nortje","South Africa",1,"PACE",200,1],[22,4,"FA1","Avesh Khan","India",0,"PACE",200,1],[23,4,"FA1","Deepak Chahar","India",0,"PACE",200,1],[24,4,"FA1","Jaydev Unadkat","India",0,"PACE",100,1],[25,4,"FA1","Matheesha Pathirana","Sri Lanka",1,"PACE",200,1],[26,4,"FA1","Trent Boult","New Zealand",1,"PACE",200,1],[27,4,"FA1","Tushar Deshpande","India",0,"PACE",100,1],[28,5,"SP1","Allah Mohammad Ghazanfar","Afghanistan",1,"SPIN",150,1],[29,5,"SP1","Arab Gul","Afghanistan",1,"SPIN",75,1],[30,5,"SP1","Maheesh Theekshana","Sri Lanka",1,"SPIN",100,1],[31,5,"SP1","Mujeeb Ur Rahman","Afghanistan",1,"SPIN",200,1],[32,6,"UBA1","Himmat Singh","India",0,"BAT",30,0],[33,6,"UBA1","Mahipal Lomror","India",0,"BAT",40,0],[34,6,"UBA1","Nitish Rana","India",0,"BAT",50,0],[35,6,"UBA1","Pukhraj Mann","India",0,"BAT",30,0],[36,6,"UBA1","Sahil Parakh","India",0,"BAT",30,0],[37,6,"UBA1","Shahrukh Khan","India",0,"BAT",30,0],[38,6,"UBA1","Uday Saharan","India",0,"BAT",30,0],[39,6,"UBA1","Yash Dhull","India",0,"BAT",30,0],[40,7,"UAL1","Khilan Patel","India",0,"AR",30,0],[41,7,"UAL1","Krish Bhagat","India",0,"AR",30,0],[42,7,"UAL1","M Hemanth Reddy","India",0,"AR",30,0],[43,7,"UAL1","Manvanth Kumar","India",0,"AR",30,0],[44,7,"UAL1","Nehal Wadhera","India",0,"AR",30,0],[45,7,"UAL1","Prashant Veer","India",0,"AR",30,0],[46,7,"UAL1","Sukhdeep Singh Bajwa","India",0,"AR",30,0],[47,7,"UAL1","Vikalp Tiwari","India",0,"AR",30,0],[48,8,"UWK1","Abishek Porel","India",0,"WK",40,0],[49,8,"UWK1","Bipin Saurabh","India",0,"WK",30,0],[50,8,"UWK1","Mohammed Azharuddeen","India",0,"WK",30,0],[51,8,"UWK1","Ravi Singh","India",0,"WK",30,0],[52,8,"UWK1","SDNV Prasad","India",0,"WK",30,0],[53,8,"UWK1","Siddharth Joon","India",0,"WK",30,0],[54,8,"UWK1","Tejasvi Dahiya","India",0,"WK",30,0],[55,8,"UWK1","Yash Dalal","India",0,"WK",30,0],[56,9,"UFA1","Abhilash Shetty","India",0,"PACE",30,0],[57,9,"UFA1","Mohammed Izhar","India",0,"PACE",30,0],[58,9,"UFA1","Money Grewal","India",0,"PACE",30,0],[59,9,"UFA1","Naman Tiwari","India",0,"PACE",30,0],[60,9,"UFA1","Onkar Tarmale","India",0,"PACE",30,0],[61,9,"UFA1","Pratyush Kumar","India",0,"PACE",30,0],[62,9,"UFA1","Raj Limbani","India",0,"PACE",30,0],[63,9,"UFA1","Satyanarayana Raju","India",0,"PACE",30,0],[64,10,"USP1","Badal Rawat","India",0,"SPIN",30,0],[65,10,"USP1","Bailapudi Yeswanth","India",0,"SPIN",30,0],[66,10,"USP1","Gurdeep Singh Sodhi","India",0,"SPIN",30,0],[67,10,"USP1","Kartik Chadha","India",0,"SPIN",30,0],[68,10,"USP1","Kumar Kartikeya","India",0,"SPIN",30,0],[69,10,"USP1","Mayank Markande","India",0,"SPIN",30,0],[70,10,"USP1","Satvik Deswal","India",0,"SPIN",30,0],[71,10,"USP1","Shivam Shukla","India",0,"SPIN",30,0],[72,11,"AL2","Dan Lawrence","England",1,"AR",200,1],[73,11,"AL2","James Coles","England",1,"AR",75,1],[74,11,"AL2","Keemo Paul","West Indies",1,"AR",150,1],[75,11,"AL2","Michael Bracewell","New Zealand",1,"AR",200,1],[76,11,"AL2","Nikhil Chaudhary","Australia",1,"AR",100,1],[77,11,"AL2","Tom Curran","England",1,"AR",200,1],[78,11,"AL2","Wiaan Mulder","South Africa",1,"AR",200,1],[79,11,"AL2","Will Sutherland","Australia",1,"AR",75,1],[80,12,"FA2","Kuldeep Sen","India",0,"PACE",75,1],[81,12,"FA2","Mahli Beardman","Australia",1,"PACE",200,1],[82,12,"FA2","Riley Meredith","Australia",1,"PACE",150,1],[83,12,"FA2","Shamar Joseph","West Indies",1,"PACE",75,1],[84,12,"FA2","Shivam Mavi","India",0,"PACE",75,1],[85,12,"FA2","Sonny Baker","England",1,"PACE",200,1],[86,12,"FA2","Spencer Johnson","Australia",1,"PACE",200,1],[87,12,"FA2","Umran Malik","India",0,"PACE",75,1],[88,13,"UBA2","Aaryavir Sehwag","India",0,"BAT",30,0],[89,13,"UBA2","Abhinav Manohar","India",0,"BAT",30,0],[90,13,"UBA2","Ashwin Hebbar","India",0,"BAT",30,0],[91,13,"UBA2","Atharva Taide","India",0,"BAT",30,0],[92,13,"UBA2","Balasubramaniam Sachin","India",0,"BAT",30,0],[93,13,"UBA2","Kodimela Himateja","India",0,"BAT",30,0],[94,13,"UBA2","Shikhar Mohan","India",0,"BAT",30,0],[95,13,"UBA2","Vihaan Malhotra","India",0,"BAT",30,0],[96,14,"UAL2","Emanjot Singh Chahal","India",0,"AR",30,0],[97,14,"UAL2","Karan Lal","India",0,"AR",30,0],[98,14,"UAL2","Mangesh Yadav","India",0,"AR",30,0],[99,14,"UAL2","Md Kounain Quraishi","India",0,"AR",30,0],[100,14,"UAL2","Nachiket Bhute","India",0,"AR",30,0],[101,14,"UAL2","Samant Jakhar","India",0,"AR",30,0],[102,14,"UAL2","Sanvir Singh","India",0,"AR",30,0],[103,14,"UAL2","Yudhvir Singh","India",0,"AR",30,0],[104,15,"UWK2","Andries Gous","USA",1,"WK",50,0],[105,15,"UWK2","Aryan Juyal","India",0,"WK",30,0],[106,15,"UWK2","Harvansh Pangalia","India",0,"WK",30,0],[107,15,"UWK2","Harvik Desai","India",0,"WK",30,0],[108,15,"UWK2","Kunal Chandela","India",0,"WK",30,0],[109,15,"UWK2","Kunal Singh Rathore","India",0,"WK",30,0],[110,15,"UWK2","Robin Minz","India",0,"WK",30,0],[111,15,"UWK2","Ruchit Ahir","India",0,"WK",30,0],[112,16,"UFA2","Chetan Sakariya","India",0,"PACE",30,0],[113,16,"UFA2","Harsh Raj","India",0,"PACE",30,0],[114,16,"UFA2","Ishant Sharma","India",0,"PACE",50,0],[115,16,"UFA2","M Nidheesh","India",0,"PACE",30,0],[116,16,"UFA2","Rishabh Rajput","India",0,"PACE",30,0],[117,16,"UFA2","Safvan Patel","India",0,"PACE",30,0],[118,16,"UFA2","Simarjeet Singh","India",0,"PACE",30,0],[119,16,"UFA2","Vivek Shelar","India",0,"PACE",30,0],[120,17,"USP2","Amit Kumar","India",0,"SPIN",30,0],[121,17,"USP2","Jhathavedh Subramanyan","India",0,"SPIN",30,0],[122,17,"USP2","Karthik B Nair","India",0,"SPIN",30,0],[123,17,"USP2","Mohit Rathee","India",0,"SPIN",30,0],[124,17,"USP2","Rahul Bhutra","India",0,"SPIN",30,0],[125,17,"USP2","Rohan Bhutra","India",0,"SPIN",30,0],[126,17,"USP2","Vignesh Puthur","India",0,"SPIN",30,0],[127,17,"USP2","Vishal Nishad","India",0,"SPIN",30,0],[128,18,"AL3","Daniel Sams","Australia",1,"AR",150,1],[129,18,"AL3","David Wiese","South Africa",1,"AR",150,1],[130,18,"AL3","Matthew Forde","West Indies",1,"AR",125,1],[131,18,"AL3","Mohammad Nabi","Afghanistan",1,"AR",100,1],[132,18,"AL3","Nqobani Mokoena","South Africa",1,"AR",75,1],[133,18,"AL3","Roston Chase","West Indies",1,"AR",75,1],[134,19,"FA3","Adam Milne","New Zealand",1,"PACE",200,1],[135,19,"FA3","Blessing Muzarabani","Zimbabwe",1,"PACE",75,1],[136,19,"FA3","Dilshan Madushanka","Sri Lanka",1,"PACE",75,1],[137,19,"FA3","Fazalhaq Farooqi","Afghanistan",1,"PACE",200,1],[138,19,"FA3","Gerald Coetzee","South Africa",1,"PACE",200,1],[139,19,"FA3","Ottneil Baartman","South Africa",1,"PACE",100,1],[140,19,"FA3","Umesh Yadav","India",0,"PACE",100,1],[141,19,"FA3","Will O'Rourke","New Zealand",1,"PACE",200,1],[142,20,"UBA3","Ajay Mandal","India",0,"BAT",30,0],[143,20,"UBA3","Aman Mokhade","India",0,"BAT",30,0],[144,20,"UBA3","Ankit Kumar","India",0,"BAT",30,0],[145,20,"UBA3","Anmolpreet Singh","India",0,"BAT",30,0],[146,20,"UBA3","Jay Jain","India",0,"BAT",30,0],[147,20,"UBA3","Manan Vohra","India",0,"BAT",30,0],[148,20,"UBA3","Paul Walter","England",1,"BAT",50,0],[149,20,"UBA3","Rahul Kumar","India",0,"BAT",30,0],[150,21,"UAL3","Arjun Rajput","India",0,"AR",30,0],[151,21,"UAL3","Ayush Vartak","India",0,"AR",30,0],[152,21,"UAL3","Deepesh Devendran","India",0,"AR",30,0],[153,21,"UAL3","Kartik Yadav","India",0,"AR",30,0],[154,21,"UAL3","Mohit Ulva","India",0,"AR",30,0],[155,21,"UAL3","R S Ambrish","India",0,"AR",30,0],[156,21,"UAL3","Tripuresh Singh","India",0,"AR",30,0],[157,21,"UAL3","Varun Bisht","India",0,"AR",30,0],[158,22,"UWK3","Abhishek Pathak","India",0,"WK",30,0],[159,22,"UWK3","Aditya Raval","India",0,"WK",30,0],[160,22,"UWK3","Ashish Siwach","India",0,"WK",30,0],[161,22,"UWK3","Athish SR","India",0,"WK",30,0],[162,22,"UWK3","Dinesh Bana","India",0,"WK",30,0],[163,22,"UWK3","Hardik Tamore","India",0,"WK",30,0],[164,22,"UWK3","Rituraj Sharma","India",0,"WK",30,0],[165,22,"UWK3","Tushar Raheja","India",0,"WK",30,0],[166,23,"UFA3","Jakeem Pollard","West Indies",1,"PACE",40,0],[167,23,"UFA3","KM Asif","India",0,"PACE",30,0],[168,23,"UFA3","Kuldip Yadav","India",0,"PACE",30,0],[169,23,"UFA3","Navpreet Singh","India",0,"PACE",30,0],[170,23,"UFA3","Pranav Ragavendra","India",0,"PACE",30,0],[171,23,"UFA3","Sahil Bhaskar","India",0,"PACE",30,0],[172,23,"UFA3","Sayan Ghosh","India",0,"PACE",30,0],[173,23,"UFA3","Tom Balkin","Australia",1,"PACE",30,0],[174,24,"USP3","Aniket Rahal","India",0,"SPIN",30,0],[175,24,"USP3","Jassinder Singh","India",0,"SPIN",30,0],[176,24,"USP3","Jikku Bright","India",0,"SPIN",30,0],[177,24,"USP3","Jishan Adil","India",0,"SPIN",30,0],[178,24,"USP3","Khairullah Nikmal","Afghanistan",1,"SPIN",30,0],[179,24,"USP3","Mayur Patel","India",0,"SPIN",30,0],[180,24,"USP3","Ramesh Kumar","India",0,"SPIN",30,0],[181,24,"USP3","Tejpreet Singh","India",0,"SPIN",30,0],[182,25,"AL4","Chris Green","Australia",1,"AR",75,1],[183,25,"AL4","Dunith Wellalage","Sri Lanka",1,"AR",100,1],[184,25,"AL4","Eathan Bosch","South Africa",1,"AR",75,1],[185,25,"AL4","Jason Smith","South Africa",1,"AR",75,1],[186,25,"AL4","Zak Foulkes","New Zealand",1,"AR",100,1],[187,26,"FA4","Billy Stanlake","Australia",1,"PACE",125,1],[188,26,"FA4","Dushmantha Chameera","Sri Lanka",1,"PACE",100,1],[189,26,"FA4","Kwena Maphaka","South Africa",1,"PACE",75,1],[190,26,"FA4","Lizaad Williams","South Africa",1,"PACE",75,1],[191,26,"FA4","Matthew Fisher","New Zealand",1,"PACE",100,1],[192,27,"UBA4","Aarya Desai","India",0,"BAT",30,0],[193,27,"UBA4","Adarsh Singh","India",0,"BAT",30,0],[194,27,"UBA4","Danish Malewar","India",0,"BAT",30,0],[195,27,"UBA4","Parth Choudhary","India",0,"BAT",30,0],[196,27,"UBA4","Rohan Kunnummal","India",0,"BAT",30,0],[197,27,"UBA4","Sachin Yadav","India",0,"BAT",30,0],[198,27,"UBA4","Salman Nizar","India",0,"BAT",30,0],[199,27,"UBA4","Yajas Sharma","India",0,"BAT",30,0],[200,28,"UAL4","Aman Bhadoriya","India",0,"AR",30,0],[201,28,"UAL4","Arjun Azad","India",0,"AR",30,0],[202,28,"UAL4","Aryaman Singh","India",0,"AR",30,0],[203,28,"UAL4","Maxwell Swaminathan","India",0,"AR",30,0],[204,28,"UAL4","Pugazhendi Akash","India",0,"AR",30,0],[205,28,"UAL4","Ritik Tada","India",0,"AR",30,0],[206,28,"UAL4","Sunny Sandhu","India",0,"AR",30,0],[207,28,"UAL4","Yash Kadam","India",0,"AR",30,0],[208,29,"UFA4","Anshuman Hooda","India",0,"PACE",30,0],[209,29,"UFA4","Arbind Rai","India",0,"PACE",30,0],[210,29,"UFA4","Atif Mushtaq","India",0,"PACE",30,0],[211,29,"UFA4","Ishant Bhardwaj","India",0,"PACE",30,0],[212,29,"UFA4","JJ Basson","South Africa",1,"PACE",30,0],[213,29,"UFA4","Rakshan Readdi","India",0,"PACE",30,0],[214,29,"UFA4","Vidwath Kaverappa","India",0,"PACE",30,0],[215,29,"UFA4","Vijay Kumar","India",0,"PACE",30,0],[216,30,"FA5","Blair Tickner","New Zealand",1,"PACE",100,1],[217,30,"FA5","Jayden Seales","West Indies",1,"PACE",150,1],[218,30,"FA5","Matthew Potts","England",1,"PACE",75,1],[219,30,"FA5","Reece Topley","England",1,"PACE",75,1],[220,30,"FA5","Richard Gleeson","England",1,"PACE",150,1],[221,31,"UBA5","Anirudh Singh","India",0,"BAT",30,0],[222,31,"UBA5","Anmol Sharma","India",0,"BAT",30,0],[223,31,"UBA5","Matthew de Villiers","South Africa",1,"BAT",30,0],[224,31,"UBA5","Musaif Ajaz","India",0,"BAT",30,0],[225,31,"UBA5","Rahul Raj Namala","India",0,"BAT",30,0],[226,32,"UAL5","Atharva Ankolekar","India",0,"AR",30,0],[227,32,"UAL5","Daksh Kamra","India",0,"AR",30,0],[228,32,"UAL5","Dev Lakra","India",0,"AR",30,0],[229,32,"UAL5","Eden Apple Tom","India",0,"AR",30,0],[230,32,"UAL5","Jordan Thompson","England",1,"AR",50,0],[231,32,"UAL5","Madhav Singh Pathania","India",0,"AR",30,0],[232,32,"UAL5","Sairaj Patil","India",0,"AR",30,0],[233,32,"UAL5","Swapnil Singh","India",0,"AR",30,0],[234,33,"UFA5","Divansh Rawat","India",0,"PACE",50,0],[235,33,"UFA5","Ganesh Suthar","India",0,"PACE",30,0],[236,33,"UFA5","Jitender Rana","India",0,"PACE",30,0],[237,33,"UFA5","Lalit Yadav","India",0,"PACE",30,0],[238,33,"UFA5","Manit Jasrotia","India",0,"PACE",30,0],[239,33,"UFA5","Parush Mandal","India",0,"PACE",30,0],[240,34,"UBA6","Dheeraj Kumar","India",0,"BAT",30,0],[241,34,"UBA6","S Sooraj Varma","India",0,"BAT",30,0],[242,34,"UBA6","Shubham Khajuria","India",0,"BAT",30,0],[243,34,"UBA6","Sumeir Zaveri","India",0,"BAT",30,0],[244,34,"UBA6","Yash Bhatia","India",0,"BAT",30,0],[245,35,"UAL6","Aman Khan","India",0,"AR",30,0],[246,35,"UAL6","Atit Sheth","India",0,"AR",30,0],[247,35,"UAL6","Chiragvir Dhindsa","India",0,"AR",30,0],[248,35,"UAL6","Hrithik Shokeen","India",0,"AR",30,0],[249,35,"UAL6","Mayank Rawat","India",0,"AR",30,0],[250,35,"UAL6","Praveen Dubey","India",0,"AR",30,0],[251,35,"UAL6","Tanush Kotian","India",0,"AR",30,0],[252,35,"UAL6","Yuvraj Chaudhary","India",0,"AR",30,0],[253,36,"UFA6","Ajay Yadav","India",0,"PACE",30,0],[254,36,"UFA6","Gideon Peters","South Africa",1,"PACE",30,0],[255,36,"UFA6","Harsh Tanna","India",0,"PACE",30,0],[256,36,"UFA6","Irfan Umair","India",0,"PACE",30,0],[257,36,"UFA6","Sayed Irfan Aftab","India",0,"PACE",30,0],[258,36,"UFA6","Sunil Kumar","India",0,"PACE",30,0],[259,37,"UAL7","Divyansh Joshi","India",0,"AR",30,0],[260,37,"UAL7","Kartik Siddhu","India",0,"AR",30,0],[261,37,"UAL7","R Rajkumar","India",0,"AR",30,0],[262,37,"UAL7","Rajandeep Singh","India",0,"AR",30,0],[263,37,"UAL7","Sammar Gajjar","India",0,"AR",30,0],[264,37,"UAL7","Shubhang Hegde","India",0,"AR",30,0],[265,37,"UAL7","Vanshaj Sharma","India",0,"AR",30,0],[266,37,"UAL7","Yash Dabas","India",0,"AR",30,0],[267,38,"UAL8","Amshi de Silva","USA",1,"AR",40,0],[268,38,"UAL8","Aryan Pandey","India",0,"AR",30,0],[269,38,"UAL8","Ashwanth Valthapa","India",0,"AR",30,0],[270,38,"UAL8","Harsh Tyagi","India",0,"AR",30,0],[271,38,"UAL8","Luckyraj Vaghela","India",0,"AR",30,0],[272,38,"UAL8","Mopada Ravikiran","India",0,"AR",30,0],[273,38,"UAL8","Rohit Kumar","India",0,"AR",30,0],[274,38,"UAL8","Yash Rathod","India",0,"AR",30,0],[275,39,"UAL9","Ankit Dabas","India",0,"AR",30,0],[276,39,"UAL9","Irfan ul-Haq","India",0,"AR",30,0],[277,39,"UAL9","Jitender Pal","India",0,"AR",30,0],[278,39,"UAL9","Jonty Sidhu","India",0,"AR",30,0],[279,39,"UAL9","Pavan Shankar","India",0,"AR",30,0],[280,39,"UAL9","Rohan Rana","India",0,"AR",30,0],[281,39,"UAL9","Siddhant Bansal","India",0,"AR",30,0],[282,39,"UAL9","Sumit Sharma","India",0,"AR",30,0]];
+// Added on request; not in the official list. Set 40.
+const EXTRA=[[283,40,'ADD','Rahmanullah Gurbaz','Afghanistan',1,'WK',200,1],[284,40,'ADD','Devon Conway','New Zealand',1,'BAT',200,1],[285,40,'ADD','Mayank Agarwal','India',0,'BAT',75,1]];
+const KEY='ipl27-goa-v2';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=L=>{L=+L||0;return L>=100?'₹'+(L/100).toFixed(2).replace(/\.?0+$/,'')+' Cr':'₹'+L+' L'};
 const inc=L=>L<100?5:L<200?10:L<500?20:25;
 const uid=()=>Math.random().toString(36).slice(2,9);
-const os=p=>String(p.country||'').trim().toUpperCase()!=='IND';
+const os=p=>p.os!=null?!!p.os:!/^(IND|INDIA)$/i.test(String(p.country||'').trim());
 const hhmm=()=>new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const tabId=uid()+uid();
 function fresh(){
  return {
-  teams:T0.map(t=>({id:t[0],short:t[0],name:t[1],color:t[2],purse:t[3],squad:25-t[4],os:8-t[5],core:t[6]})),
+  teams:T0.map(t=>({id:t[0],short:t[0],name:t[1],color:t[2],purse:t[3],squad:t[4],os:t[5],ret:t[6],retained:t[7].map(r=>({name:r[0],country:r[1],os:!!r[2],role:r[3],price:r[4],traded:!!r[5]}))})),
   users:[],
-  players:P0.map(p=>({id:uid(),name:p[0],country:p[1],role:p[2],base:p[3],capped:!!p[4],marquee:!!p[5],status:'pool',team:null,price:0})),
+  players:P0.concat(EXTRA).map(p=>({id:uid(),sr:p[0],set:p[1],code:p[2],name:p[3],country:p[4],os:!!p[5],role:p[6],base:p[7],capped:!!p[8],status:'pool',team:null,price:0})),
   cur:null,last:null,log:[],seq:0,at:0,cfg:{secs:30,guard:true,cap:1800,auto:true}
  };
 }
@@ -354,8 +335,9 @@ const owners=t=>S.users.filter(u=>u.team===t.id).map(uname);
 const inkOn=hex=>{const n=parseInt(String(hex).slice(1),16)||0,r=n>>16,g=n>>8&255,b=n&255;return (r*299+g*587+b*114)/1000>150?'#111':'#fff'};
 const col=c=>/^#[0-9a-f]{6}$/i.test(c)?c:'#888888';
 const chip=t=>`<span class="chip" style="background:${col(t.color)};color:${inkOn(col(t.color))}">${esc(t.short)}</span>`;
-const setKey=p=>p.marquee?0:(p.capped?10:20)+Object.keys(ROLES).indexOf(p.role);
-const setName=p=>p.marquee?'Marquee set':(p.capped?'Capped ':'Uncapped ')+(ROLES[p.role]||'player').toLowerCase()+'s';
+const nextSr=()=>S.players.reduce((m,p)=>Math.max(m,p.sr||0),0)+1;
+const setKey=p=>p.set?p.set*1000+(p.sr||999):40000+(p.capped?0:500);
+const setName=p=>p.code==='ADD'||!p.set?'Set 40 · Added':'Set '+p.set+' · '+p.code;
 const roleName=p=>ROLES[p.role]||'Player';
 const nextAmt=()=>{const c=S.cur;const p=player(c.pid);return c.team?c.bid+inc(c.bid):p.base};
 const now=()=>Date.now()+(mode==='client'?skew:0);
@@ -410,7 +392,7 @@ function restartLot(){
 function sell(){
  const c=S.cur;if(!c)return;const p=player(c.pid);
  if(!c.team){unsold();return}
- p.status='sold';p.team=c.team;p.price=c.bid;
+ p.status='sold';p.team=c.team;p.price=c.bid;p.soldAt=Date.now();
  S.last={pid:p.id,sold:true};S.cur=null;
  log('SOLD: '+p.name+' to '+team(p.team).short+' for '+fmt(p.price));commit();
 }
@@ -456,10 +438,10 @@ function editPlayer(pid){
  <label>Role<select id="p-r">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}"${k===p.role?' selected':''}>${v}</option>`).join('')}</select></label>
  <label>Base<select id="p-b">${BASES.map(b=>`<option value="${b}"${b===p.base?' selected':''}>${fmt(b)}</option>`).join('')}</select></label>
  <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="p-cap"${p.capped?' checked':''}>Capped</label>
- <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="p-m"${p.marquee?' checked':''}>Marquee</label></div>
+</div>
  <div class="ctl"><button class="b" type="button" id="p-del">Delete player</button></div>`,()=>{
   p.name=$('#p-n').value.trim()||p.name;p.country=$('#p-c').value.trim().toUpperCase()||'IND';p.role=$('#p-r').value;p.base=+$('#p-b').value;
-  p.capped=$('#p-cap').checked;p.marquee=$('#p-m').checked;commit();
+  p.capped=$('#p-cap').checked;p.os=!/^(IND|INDIA)$/i.test(p.country);commit();
  });
  $('#p-del').onclick=()=>{if(p.status==='live')return;S.players=S.players.filter(x=>x!==p);dlg.close();commit()};
 }
@@ -481,7 +463,7 @@ function renderStage(){
    <div class="result">${S.last.sold&&t?`SOLD · ${fmt(l.price)} · ${esc(t.short)}`:'UNSOLD'}</div>
    ${S.last.sold&&t?`<div class="lead">${esc(t.name)}${owners(t).length?' · '+esc(owners(t).join(', ')):''}</div>`:''}
    ${S.last.sold&&t&&os(l)&&l.price>S.cfg.cap?`<div class="warn">Overseas cap: player receives ${fmt(S.cfg.cap)}; ${fmt(l.price-S.cfg.cap)} goes to BCCI player welfare. ${esc(t.short)} pays the full ${fmt(l.price)}.</div>`:''}`;
-  }else el.innerHTML=isHost()?`<div class="pname">Ready when you are</div><p class="lead">Press <b>Next player</b> to bring up the first lot from the marquee set, or pick any player from the pool. Add users and attach them to franchises in <b>Users &amp; setup</b>.</p>`
+  }else el.innerHTML=isHost()?`<div class="pname">Ready when you are</div><p class="lead">Press <b>Next player</b> to bring up lot 1 (set 1, BA1) in the official order, or pick any player from the pool. Add users and attach them to franchises in <b>Users &amp; setup</b>.</p>`
    :`<div class="pname">Waiting for the auctioneer</div><p class="lead">The next player appears here as soon as the auctioneer puts one up.</p>`;
   return;
  }
@@ -562,33 +544,41 @@ function download(kind){
     return [p.name,p.country,os(p)?'Yes':'No',roleName(p),setName(p),crn(p.base),st[p.status]||p.status,t?t.short:'',t?t.name:'',t?owners(t).join(' / '):'',t?crn(p.price):'',t?crn(cap?S.cfg.cap:p.price):'',t&&cap?crn(p.price-S.cfg.cap):'']}));
   name='ipl-auction-players';
  }else{
-  rows=[['Team','Team name','Owner(s)','Purse at start (Cr)','Spent in auction (Cr)','Purse left (Cr)','Bought','Squad size','Overseas in squad','Slots left','Overseas slots left','Below 18 minimum?','Most expensive buy','Players bought (price in Cr)']]
+  rows=[['Team','Team name','Owner(s)','Purse at start (Cr)','Spent in auction (Cr)','Purse left (Cr)','Bought','Squad size','Overseas in squad','Slots left','Overseas slots left','Below 18 minimum?','Most expensive buy','Players bought (price in Cr)','Retained (price in Cr)']]
    .concat(S.teams.map(t=>{const s=tstat(t),top=s.b.slice().sort((a,b)=>b.price-a.price)[0];
-    return [t.short,t.name,owners(t).join(' / '),crn(t.purse),crn(s.spent),crn(s.left),s.b.length,s.squad,s.os,25-s.squad,8-s.os,s.squad<18?'Yes – needs '+(18-s.squad):'No',top?top.name+' ('+crn(top.price)+')':'',s.b.map(p=>p.name+' ('+crn(p.price)+')').join('; ')]}));
+    return [t.short,t.name,owners(t).join(' / '),crn(t.purse),crn(s.spent),crn(s.left),s.b.length,s.squad,s.os,25-s.squad,8-s.os,s.squad<18?'Yes – needs '+(18-s.squad):'No',top?top.name+' ('+crn(top.price)+')':'',s.b.map(p=>p.name+' ('+crn(p.price)+')').join('; '),(t.retained||[]).map(r=>r.name+' ('+crn(r.price)+')').join('; ')]}));
   name='ipl-auction-teams';
  }
  const d=new Date(),stamp=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv(rows)],{type:'text/csv;charset=utf-8'}));a.download=name+'-'+stamp+'.csv';
  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
 }
+let tsel=null;
 function renderTeams(){
- const h=isHost();
- $('#teamcards').innerHTML=S.teams.map(t=>{const s=tstat(t),o=owners(t);
-  return `<div class="panel tcard" style="--c:${col(t.color)}"><h2>${esc(t.name)}</h2>
-  <div class="note">${o.length?'Users: '+esc(o.join(', ')):'No user attached'}</div>
-  <div class="nums"><div><b>${fmt(s.left)}</b>left of ${fmt(t.purse)}</div><div><b>${s.squad}/25</b>squad${s.squad<18?' · needs '+(18-s.squad):''}</div><div><b>${s.os}/8</b>overseas</div></div>
-  <div class="meter"><i style="width:${t.purse?Math.min(100,s.spent/t.purse*100):0}%"></i></div>
-  <h3>Bought in Goa (${s.b.length})</h3>
-  <ul class="plist">${s.b.map(p=>`<li><span>${esc(p.name)} <span class="note">${os(p)?esc(p.country):''} ${roleName(p)}</span></span><span><b>${fmt(p.price)}</b>${h?` <button class="b sm" data-sale="${esc(p.id)}">Edit</button>`:''}</span></li>`).join('')||'<li class="note">None yet</li>'}</ul>
-  <h3 style="margin-top:12px">Already in squad (${t.squad}, ${t.os} overseas)</h3>
-  <p class="note" style="margin:0">Core: ${esc(t.core)||'–'}</p></div>`}).join('');
+ const h=isHost(),u=me&&me();
+ if(!tsel||(tsel!=='*'&&!team(tsel)))tsel=(u&&u.team)||S.teams[0].id;
+ $('#tpick').innerHTML=S.teams.map(t=>`<button class="tp" style="--c:${col(t.color)}" data-tsel="${esc(t.id)}" aria-pressed="${t.id===tsel}">${chip(t)}<small>${fmt(tstat(t).left)} left</small></button>`).join('')+`<button class="tp" data-tsel="*" aria-pressed="${tsel==='*'}">All teams<small>side by side</small></button>`;
+ const card=(t,big)=>{const s=tstat(t),o=owners(t);
+  const bought=s.b.slice().sort((a,b)=>(b.soldAt||0)-(a.soldAt||0)||b.price-a.price);
+  const ret=(t.retained||[]).slice().sort((a,b)=>b.price-a.price);
+  const row=(n,name,meta,role,price,status,hl,id)=>`<tr${hl?' class="hl"':''}><td class="n">${n}</td><td>${esc(name)}${hl?'<span class="new">NEW</span>':''}${meta?` <span class="note">${meta}</span>`:''}</td><td>${esc(role)}</td><td class="n"><b>${fmt(price)}</b></td><td>${status}${h&&id?` <button class="b sm" data-sale="${esc(id)}">Edit</button>`:''}</td></tr>`;
+  let i=0;
+  return `<div class="panel tcard" style="--c:${col(t.color)}"><h2>${chip(t)} ${esc(t.name)}</h2>
+  <div class="note">${o.length?'Owner: '+esc(o.join(', ')):'No owner attached yet'}</div>
+  <div class="tsum"><div><b>${fmt(s.left)}</b>purse left</div><div><b>${fmt(s.spent)}</b>spent in Goa</div><div><b>${s.squad}/25</b>players${s.squad<18?' · needs '+(18-s.squad):''}</div><div><b>${s.os}/8</b>overseas</div><div><b>${25-s.squad}</b>slots left (${8-s.os} OS)</div></div>
+  <div class="scroll"><table class="stack"><thead><tr><th class="n">#</th><th>Player</th><th>Role</th><th class="n">Price</th><th>Status</th></tr></thead><tbody>
+  ${bought.map(p=>row(++i,p.name,os(p)?esc(p.country):'',roleName(p),p.price,'Bought',true,p.id)).join('')}
+  ${ret.map(r=>row(++i,r.name,r.os?esc(r.country):'',ROLES[r.role]||r.role,r.price,r.traded?'Traded in':'Retained',false)).join('')}
+  </tbody></table></div>${t.ret?`<p class="note">Retentions: ${fmt(t.ret)} of the ₹130 Cr purse, per the official IPL figures.</p>`:''}</div>`};
+ if(tsel==='*'){$('#tview').innerHTML='';$('#teamcards').innerHTML=S.teams.map(t=>card(t)).join('');$('#teamcards').hidden=false}
+ else{$('#tview').innerHTML=card(team(tsel),true);$('#teamcards').innerHTML='';$('#teamcards').hidden=true}
 }
 function renderPool(){
  const q=$('#q').value.trim().toLowerCase(),f=$('#qf').value,h=isHost();
  const rows=S.players.filter(p=>(f==='all'||p.status===f||(f==='pool'&&p.status==='live'))&&(!q||String(p.name).toLowerCase().includes(q)||String(p.country).toLowerCase().includes(q)))
   .sort((a,b)=>setKey(a)-setKey(b)||String(a.name).localeCompare(b.name));
- $('#ptable').innerHTML=`<thead><tr><th>Player</th><th>Set</th><th>Country</th><th class="n">Base</th><th>Status</th>${h?'<th></th>':''}</tr></thead><tbody>${
-  rows.map(p=>{const t=p.team&&team(p.team);return `<tr><td><b>${esc(p.name)}</b></td><td>${esc(setName(p))}</td><td>${esc(p.country)}${os(p)?' · OS':''}</td><td class="n">${fmt(p.base)}</td>
+ $('#ptable').innerHTML=`<thead><tr><th class="n">No.</th><th>Player</th><th>Set</th><th>Country</th><th class="n">Base</th><th>Status</th>${h?'<th></th>':''}</tr></thead><tbody>${
+  rows.map(p=>{const t=p.team&&team(p.team);return `<tr><td class="n">${esc(p.sr||'')}</td><td><b>${esc(p.name)}</b></td><td>${esc(setName(p))}</td><td>${esc(p.country)}${os(p)?' · OS':''}</td><td class="n">${fmt(p.base)}</td>
   <td><span class="st ${esc(p.status)}">${p.status==='sold'&&t?'Sold '+esc(t.short)+' '+fmt(p.price):p.status==='live'?'On the block':p.status==='pool'?'Available':'Unsold'}</span></td>
   ${h?`<td><div class="row">${p.status==='live'?'':p.status==='sold'?`<button class="b sm" data-sale="${esc(p.id)}">Edit sale</button>`:`<button class="b sm p" data-up="${esc(p.id)}">Put up</button>`}<button class="b sm" data-ep="${esc(p.id)}">Edit</button></div></td>`:''}</tr>`}).join('')}</tbody>`;
 }
@@ -627,11 +617,11 @@ function renderSetup(){
  $('#au-t').innerHTML=teamOpts();
  const onl=new Set([...conns.values()].map(p=>p.uid).filter(Boolean));
  $('#utable').innerHTML=S.users.length?`<thead><tr><th>User</th><th>Franchise</th><th></th></tr></thead><tbody>${S.users.map(u=>`<tr><td>${u.uid?`<span class="dot${onl.has(u.uid)?'':' off'}"></span>`:''}${esc(uname(u))}${u.uid?' <span class="note">own device</span>':''}</td><td><select data-ut="${esc(u.id)}">${teamOpts(u.team)}</select></td><td><button class="b sm" data-ud="${esc(u.id)}">Remove</button></td></tr>`).join('')}</tbody>`:'<tbody><tr><td class="note">No users yet. Add a name and pick a franchise, or share the link so people can join from their own phones.</td></tr></tbody>';
- $('#ttable').innerHTML=`<thead><tr><th>Team</th><th>Purse left (₹ Cr)</th><th>In squad</th><th>Overseas in squad</th><th>Slots open</th><th>Core players</th></tr></thead><tbody>${
+ $('#ttable').innerHTML=`<thead><tr><th>Team</th><th>Purse left (₹ Cr)</th><th>In squad</th><th>Overseas in squad</th><th>Slots open</th></tr></thead><tbody>${
   S.teams.map(t=>`<tr><td>${chip(t)} ${esc(t.name)}</td><td><input type="number" step="0.05" style="width:100px" data-tf="purse" data-t="${esc(t.id)}" value="${t.purse/100}"></td>
   <td><input type="number" min="0" max="25" style="width:70px" data-tf="squad" data-t="${esc(t.id)}" value="${t.squad}"></td>
   <td><input type="number" min="0" max="8" style="width:70px" data-tf="os" data-t="${esc(t.id)}" value="${t.os}"></td>
-  <td>${25-t.squad} (${8-t.os} OS)</td><td><input style="width:100%;min-width:220px" data-tf="core" data-t="${esc(t.id)}" value="${esc(t.core)}"></td></tr>`).join('')}</tbody>`;
+  <td>${25-t.squad} (${8-t.os} OS)</td></tr>`).join('')}</tbody>`;
  $('#cfg-s').value=S.cfg.secs;$('#cfg-c').value=S.cfg.cap/100;$('#cfg-g').checked=S.cfg.guard;
  renderOnline();
 }
@@ -665,6 +655,7 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.id==='mybid'){myBid();return}
  if(b.dataset.v){show(b.dataset.v);return}
+ if(b.dataset.tsel){tsel=b.dataset.tsel;renderTeams();return}
  if(!isHost())return;
  if(b.dataset.bid){bid(b.dataset.bid);return}
  if(b.dataset.a){({next:nextLot,pause,undo,edit:editPrice,restart:restartLot,sell,unsold})[b.dataset.a]();return}
@@ -686,7 +677,7 @@ document.addEventListener('change',e=>{
  if(el.dataset.ut){const u=S.users.find(x=>x.id===el.dataset.ut);if(u){u.team=el.value;commit()}}
  else if(el.dataset.link){link(el.dataset.link,el.value,el.dataset.nick)}
  else if(el.dataset.tf){const t=team(el.dataset.t),f=el.dataset.tf;
-  if(f==='core')t.core=el.value;else if(f==='purse')t.purse=cr(el.value)||0;else t[f]=Math.max(0,Math.min(f==='os'?8:25,parseInt(el.value)||0));el.blur();commit()}
+  if(f==='purse')t.purse=cr(el.value)||0;else t[f]=Math.max(0,Math.min(f==='os'?8:25,parseInt(el.value)||0));el.blur();commit()}
  else if(el.id==='cfg-s'){S.cfg.secs=Math.max(5,Math.min(120,parseInt(el.value)||30));commit()}
  else if(el.id==='cfg-c'){S.cfg.cap=cr(el.value)||0;commit()}
  else if(el.id==='cfg-g'){S.cfg.guard=el.checked;commit()}
@@ -708,12 +699,12 @@ $('#addu').addEventListener('submit',e=>{e.preventDefault();const n=$('#au-n').v
 $('#ap-r').innerHTML=Object.entries(ROLES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
 $('#ap-b').innerHTML=BASES.map(b=>`<option value="${b}"${b===200?' selected':''}>${fmt(b)}</option>`).join('');
 $('#addp').addEventListener('submit',e=>{e.preventDefault();const n=$('#ap-n').value.trim();if(!n)return;
- S.players.push({id:uid(),name:n,country:($('#ap-c').value.trim()||'IND').toUpperCase(),role:$('#ap-r').value,base:+$('#ap-b').value,capped:$('#ap-cap').checked,marquee:$('#ap-m').checked,status:'pool',team:null,price:0});
+ S.players.push({id:uid(),sr:nextSr(),set:40,code:'ADD',name:n,country:($('#ap-c').value.trim()||'IND').toUpperCase(),role:$('#ap-r').value,base:+$('#ap-b').value,capped:$('#ap-cap').checked,status:'pool',team:null,price:0});
  $('#ap-n').value='';commit()});
 $('#bulkgo').onclick=()=>{let n=0;
  for(const line of $('#bulk').value.split('\n')){const f=line.split(',').map(x=>x.trim());if(!f[0])continue;
   const role=(f[2]||'BAT').toUpperCase(),base=parseInt(f[3])||30;
-  S.players.push({id:uid(),name:f[0],country:(f[1]||'IND').toUpperCase(),role:ROLES[role]?role:'BAT',base,capped:!/^n/i.test(f[4]||'y'),marquee:false,status:'pool',team:null,price:0});n++}
+  S.players.push({id:uid(),sr:nextSr(),set:40,code:'ADD',name:f[0],country:(f[1]||'IND').toUpperCase(),role:ROLES[role]?role:'BAT',base,capped:!/^n/i.test(f[4]||'y'),status:'pool',team:null,price:0});n++}
  $('#bulk').value='';log(n+' players added to the pool');commit()};
 $('#clearpool').onclick=()=>dialog('Remove players?','<p>Removes every available and unsold player from the pool. Sold players stay.</p>',()=>{S.players=S.players.filter(p=>p.status==='sold'||p.status==='live');commit()},'Remove');
 $('#requeue').onclick=()=>{if(!isHost())return;const u=S.players.filter(p=>p.status==='unsold');u.forEach(p=>p.status='pool');log(u.length+' unsold players back in the pool for an accelerated round');commit()};
