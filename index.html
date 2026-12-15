@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IPL mock auction – Goa</title>
+
+<meta name="description" content="Multiplayer mock IPL auction for the Goa mini-auction (IPL 2027 season). Host on a big screen; friends bid from their phones with a room code.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Teko:wght@500;600&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6efe3,#061716);--panel:light-dark(#ffffff,#0e2725);--line:light-dark(#e3d8c5,#1f3d3a);--ink:light-dark(#10201f,#eaf3f1);--mute:light-dark(#5b6b69,#9db5b1);--band:#0b3b3a;--acc:light-dark(#e8461f,#ff6a48);--ok:light-dark(#0f7a5a,#4fd1a5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.scroll{overflow-x:auto}
+header{background:var(--band);color:#fff}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.top{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 20px;padding-top:14px}
+h1{font:600 44px/1 Teko,sans-serif;margin:0;letter-spacing:.5px}
+h1 small{display:block;font:400 14px/1.4 Inter,sans-serif;color:#bfe1dc;letter-spacing:0}
+nav{display:flex;gap:4px;margin-top:10px;overflow-x:auto}
+nav button{background:none;border:0;color:#cfe7e3;font:600 15px Inter,sans-serif;padding:12px 16px;min-height:44px;border-radius:10px 10px 0 0;cursor:pointer}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+.stat{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:#cfe7e3}
+.stat b{display:block;font:600 26px/1 Teko,sans-serif;color:#fff}
+main{padding:18px 0 40px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+h2{font:600 28px/1.05 Teko,sans-serif;margin:0 0 10px}
+h3{font-size:16px;margin:0 0 6px}
+.floor{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.floor{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)}}
+.stage{background:var(--band);color:#fff;border-radius:16px;padding:20px;position:relative;overflow:hidden}
+.stage .meta{color:#bfe1dc;font-size:14px;display:flex;flex-wrap:wrap;gap:6px 14px}
+.pname{font:600 clamp(40px,7vw,64px)/1 Teko,sans-serif;margin:6px 0 2px}
+.tag{display:inline-block;padding:2px 9px;border-radius:99px;font-size:13px;font-weight:600;background:#ffffff22;color:#fff}
+.tag.os{background:var(--acc)}
+.bidrow{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:14px;margin-top:16px}
+.bid{font:600 clamp(56px,11vw,96px)/.9 Teko,sans-serif}
+.lead{font-size:15px;color:#bfe1dc}
+.lead b{color:#fff}
+.chip{display:inline-flex;align-items:center;justify-content:center;border-radius:8px;padding:1px 8px;font:600 13px Inter,sans-serif}
+.clock{text-align:center;min-width:110px}
+.clock b{font:600 72px/.9 Teko,sans-serif;display:block}
+.clock.hot b{color:#ff8a6d}
+.bar{height:8px;background:#ffffff22;border-radius:9px;margin-top:16px;overflow:hidden}
+.bar i{display:block;height:100%;background:#fff;transition:width .2s linear}
+.bar.hot i{background:#ff8a6d}
+.result{font:600 clamp(48px,9vw,80px)/1 Teko,sans-serif;margin:8px 0}
+.note{font-size:13px;color:var(--mute)}
+.stage .note{color:#bfe1dc}
+.warn{background:#ff6a4833;border-radius:8px;padding:6px 10px;font-size:14px;margin-top:10px}
+.tbtns{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin-top:14px}
+.tb{display:block;text-align:left;border:2px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;padding:8px 10px;cursor:pointer;font:inherit;min-height:44px;position:relative}
+.tb:hover:not(:disabled){border-color:var(--c)}
+.tb .s{font:600 26px/1 Teko,sans-serif;color:var(--ink)}
+.tb .s i{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--c);margin-right:6px}
+.tb .k{position:absolute;right:8px;top:6px;font-size:12px;color:var(--mute)}
+.tb small{display:block;font-size:13px;color:var(--mute);line-height:1.35}
+.tb .nb{font-weight:700;color:var(--ink)}
+.tb:disabled{opacity:.5;cursor:not-allowed}
+.tb.lead{border-color:var(--c);box-shadow:inset 0 0 0 2px var(--c);opacity:1}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+button.b,.b{font:600 15px Inter,sans-serif;border-radius:10px;padding:10px 14px;min-height:44px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.b.p{background:var(--acc);border-color:var(--acc);color:#fff}
+.b.g{background:var(--ok);border-color:var(--ok);color:#fff}
+.b:disabled{opacity:.45;cursor:not-allowed}
+.b.sm{padding:6px 10px;min-height:36px;font-size:14px}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:13px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.log{max-height:340px;overflow:auto;font-size:14px;margin:0;padding:0;list-style:none}
+.log li{padding:5px 0;border-bottom:1px solid var(--line)}
+.log time{color:var(--mute);font-size:12px;margin-right:6px}
+.side{display:grid;gap:16px;align-content:start}
+.teams{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+.tcard{border-top:6px solid var(--c)}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
+.nums div{font-size:12px;color:var(--mute)}
+.nums b{display:block;font:600 26px/1 Teko,sans-serif;color:var(--ink)}
+.meter{height:6px;border-radius:6px;background:var(--line);overflow:hidden;margin:2px 0 10px}
+.meter i{display:block;height:100%;background:var(--c)}
+.plist{list-style:none;margin:0;padding:0;font-size:14px}
+.plist li{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dashed var(--line);align-items:center}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+label{font-size:13px;color:var(--mute);display:grid;gap:3px}
+input,select,textarea{font:16px Inter,sans-serif;padding:8px 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:42px}
+textarea{width:100%;min-height:110px}
+input[type=checkbox]{min-height:0;width:20px;height:20px}
+.grid2{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+dialog{border:0;border-radius:16px;padding:20px;background:var(--panel);color:var(--ink);max-width:min(460px,94vw);width:100%}
+dialog::backdrop{background:#0009}
+.st{font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--line)}
+.st.sold{background:var(--ok);color:#fff}.st.unsold{background:var(--acc);color:#fff}
+.rules{font-size:14px;margin:0;padding-left:18px}
+.rules li{margin:3px 0}
+[hidden]{display:none!important}
+body.client .host-only{display:none!important}
+body.client .tb:disabled{opacity:1;cursor:default}
+body.client .tb.lead{opacity:1}
+body.client .mybar{position:sticky;bottom:8px;z-index:5;box-shadow:0 6px 24px #0003}
+.mybar{background:var(--panel);border:2px solid var(--c,var(--line));border-radius:14px;padding:14px;margin-top:14px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.mybar .big{font:600 30px/1 Teko,sans-serif;min-height:64px;padding:12px 26px;border-radius:12px;border:0;background:var(--acc);color:#fff;cursor:pointer}
+.mybar .big:disabled{opacity:.45;cursor:not-allowed}
+.pick{display:flex;flex-wrap:wrap;gap:6px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--ok);margin-right:5px}
+.dot.off{background:var(--line)}
+.qr svg{width:150px;height:150px;background:#fff;border-radius:8px;display:block}
+.code{font:600 44px/1 Teko,sans-serif;letter-spacing:3px}
+.banner{background:var(--acc);color:#fff;padding:8px 16px;font-size:14px;text-align:center}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="banner" id="banner" hidden></div>
+<header>
+ <div class="wrap">
+  <div class="top">
+   <h1>IPL mock auction · Goa<small>Mini-auction for the 2027 season · ITC Grand Goa, 16 Dec 2026 · purses and slots as reported after retentions</small></h1>
+   <div class="stat" id="hstat"></div>
+  </div>
+  <nav role="tablist" id="tabs">
+   <button role="tab" data-v="floor" aria-selected="true">Auction floor</button>
+   <button role="tab" data-v="teams">Teams</button>
+   <button role="tab" data-v="pool">Player pool</button>
+   <button role="tab" data-v="setup" class="host-only">Users &amp; setup</button>
+  </nav>
+ </div>
+</header>
+<main class="wrap">
+ <section id="v-floor">
+  <div class="floor">
+   <div>
+    <div class="stage" id="stage"></div>
+    <div id="mybar" class="mybar" hidden></div>
+    <div class="tbtns" id="tbtns"></div>
+    <div class="ctl host-only" id="ctl"></div>
+    <p class="note host-only">Keys: 1–9 and 0 bid for the teams in order · Space pauses or resumes · U undoes the last bid. Players who joined from their own device bid from there; you can still bid for anyone here.</p>
+    <p class="note" id="clientnote"></p>
+   </div>
+   <div class="side">
+    <div class="panel host-only" id="invite"></div>
+    <div class="panel"><h2>Purse board</h2><div class="scroll" id="board"></div></div>
+    <div class="panel"><h2>Auction log</h2><ul class="log" id="log"></ul></div>
+   </div>
+  </div>
+ </section>
+ <section id="v-teams" hidden><div class="teams" id="teamcards"></div></section>
+ <section id="v-pool" hidden>
+  <div class="panel">
+   <div class="row" style="justify-content:space-between">
+    <h2>Player pool</h2>
+    <div class="row">
+     <label>Search<input id="q" placeholder="Name or country"></label>
+     <label>Show<select id="qf"><option value="all">All</option><option value="pool">Available</option><option value="sold">Sold</option><option value="unsold">Unsold</option></select></label>
+     <button class="b host-only" id="requeue">Bring unsold back</button>
+    </div>
+   </div>
+   <p class="note">Sample pool for the mock, built around the reported big releases (Head, Starc, Boult, Pathirana, Deepak Chahar). Add, edit or paste your own list below.</p>
+   <div class="scroll"><table class="stack" id="ptable"></table></div>
+  </div>
+  <div class="grid2 host-only" style="margin-top:16px">
+   <div class="panel">
+    <h2>Add a player</h2>
+    <form id="addp" class="row">
+     <label>Name<input id="ap-n" required></label>
+     <label>Country<input id="ap-c" value="IND" size="5"></label>
+     <label>Role<select id="ap-r"></select></label>
+     <label>Base<select id="ap-b"></select></label>
+     <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="ap-cap" checked>Capped</label>
+     <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="ap-m">Marquee</label>
+     <button class="b p">Add</button>
+    </form>
+   </div>
+   <div class="panel">
+    <h2>Paste a list</h2>
+    <p class="note">One player per line: Name, Country, Role (BAT, WK, AR, PACE, SPIN), Base in lakh, Capped (Y/N)</p>
+    <textarea id="bulk" placeholder="Glenn Example, NZ, AR, 150, Y"></textarea>
+    <div class="row" style="margin-top:8px"><button class="b p" id="bulkgo">Add players</button><button class="b" id="clearpool">Remove all unsold/available players</button></div>
+   </div>
+  </div>
+ </section>
+ <section id="v-setup" hidden>
+  <div class="grid2">
+   <div class="panel">
+    <h2>Online now</h2>
+    <p class="note">People connected with the room code. When someone picks a franchise on their device they are attached to it automatically; change or remove them here.</p>
+    <label style="display:flex;gap:6px;align-items:center;margin:6px 0"><input type="checkbox" id="cfg-a">Attach people to the franchise they pick automatically</label>
+    <div class="scroll"><table id="otable"></table></div>
+   </div>
+   <div class="panel">
+    <h2>Users</h2>
+    <form id="addu" class="row">
+     <label>Name<input id="au-n" required placeholder="e.g. Rahul"></label>
+     <label>Franchise<select id="au-t"></select></label>
+     <button class="b p">Add user</button>
+    </form>
+    <div class="scroll" style="margin-top:10px"><table id="utable"></table></div>
+   </div>
+   <div class="panel">
+    <h2>Auction rules in force</h2>
+    <ul class="rules">
+     <li>Squad between 18 and 25 players; at most 8 overseas.</li>
+     <li>Opening bid is the base price. Raises: ₹5 L up to ₹1 Cr, ₹10 L from ₹1–2 Cr, ₹20 L from ₹2–5 Cr, ₹25 L above ₹5 Cr.</li>
+     <li>A team cannot raise its own bid, bid past its purse, or bid with a full squad or full overseas quota.</li>
+     <li>No right-to-match cards in a mini-auction.</li>
+     <li>Overseas fee cap: an overseas player bought above the cap is paid the cap; the franchise still pays the full bid and the rest goes to BCCI player welfare.</li>
+     <li>Lot closes <span id="rsecs">30</span> seconds after the last bid: sold to the highest bidder, unsold if nobody bid.</li>
+    </ul>
+    <div class="row" style="margin-top:12px">
+     <label>Seconds to sold<input type="number" id="cfg-s" min="5" max="120" style="width:90px"></label>
+     <label>Overseas cap (₹ Cr)<input type="number" id="cfg-c" step="0.25" min="0" style="width:110px"></label>
+     <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="cfg-g">Keep ₹30 L per slot needed to reach 18</label>
+    </div>
+   </div>
+  </div>
+  <div class="panel" style="margin-top:16px">
+   <h2>Franchises at the start of the auction</h2>
+   <p class="note">Purse left, players already in squad and overseas already in squad after retentions. Reports differ for a few teams (MI ₹30.25 Cr vs ₹32.60 Cr, PBKS ₹18.60 Cr vs ₹25.60 Cr, GT ₹8.75 Cr vs ₹9.05 Cr); these figures add up to the reported ₹295.60 Cr, 66 slots and 25 overseas slots. Edit if official numbers differ.</p>
+   <div class="scroll"><table class="stack" id="ttable"></table></div>
+  </div>
+  <div class="grid2" style="margin-top:16px">
+   <div class="panel">
+    <h2>Save or move this auction</h2>
+    <p class="note">Everything saves in this browser automatically. Copy the state to keep a backup or carry it to another device.</p>
+    <textarea id="io"></textarea>
+    <div class="row" style="margin-top:8px"><button class="b" id="exp">Copy state</button><button class="b" id="imp">Load pasted state</button><span class="note" id="iomsg"></span></div>
+   </div>
+   <div class="panel">
+    <h2>Start over</h2>
+    <p class="note">Clears every sale, bid and user and restores the reported purses and the sample pool.</p>
+    <div class="row"><button class="b p" id="reset">Reset whole auction</button><button class="b" id="newcode">New room code</button></div>
+    <h3 style="margin-top:16px">Joining someone else's auction?</h3>
+    <form class="row" id="joinf"><label>Room code<input id="joinc" maxlength="8" style="width:130px;text-transform:uppercase"></label><button class="b">Join</button></form>
+   </div>
+  </div>
+ </section>
+</main>
+
+<dialog id="dlg"><form method="dialog" id="dform"></form></dialog>
+
+<script src="vendor/peerjs.min.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script>
+{
+const ROLES={BAT:'Batter',WK:'Wicketkeeper',AR:'All-rounder',PACE:'Fast bowler',SPIN:'Spinner'};
+const BASES=[30,40,50,75,100,125,150,200];
+// short, name, colour, purse (lakh), slots open, overseas slots open, core names
+const T0=[
+['CSK','Chennai Super Kings','#f9cd05',2805,6,2,'Ruturaj Gaikwad, MS Dhoni, Sanju Samson, Shivam Dube'],
+['MI','Mumbai Indians','#1f5fbf',3025,9,2,'Rohit Sharma, Jasprit Bumrah, Suryakumar Yadav, Hardik Pandya'],
+['RCB','Royal Challengers Bengaluru','#d1171b',1415,5,1,'Virat Kohli, Rajat Patidar, Phil Salt, Josh Hazlewood'],
+['KKR','Kolkata Knight Riders','#5b3a94',4165,8,3,'Rinku Singh, Sunil Narine, Varun Chakaravarthy, Cameron Green'],
+['SRH','Sunrisers Hyderabad','#f26522',4015,7,3,'Pat Cummins, Abhishek Sharma, Heinrich Klaasen, Ishan Kishan'],
+['DC','Delhi Capitals','#2a63c9',3950,9,4,'Axar Patel, KL Rahul, Kuldeep Yadav, Tristan Stubbs'],
+['PBKS','Punjab Kings','#dd1f2d',1860,6,2,'Shreyas Iyer, Arshdeep Singh, Yuzvendra Chahal, Marco Jansen'],
+['RR','Rajasthan Royals','#ea1a85',2705,6,3,'Yashasvi Jaiswal, Riyan Parag, Ravindra Jadeja, Jofra Archer'],
+['GT','Gujarat Titans','#3b4a6b',875,3,2,'Shubman Gill, Rashid Khan, Sai Sudharsan, Jos Buttler'],
+['LSG','Lucknow Super Giants','#00a7e1',4745,7,3,'Rishabh Pant, Nicholas Pooran, Mohammed Shami, Aiden Markram']];
+// name, country, role, base lakh, capped, marquee
+const P0=[
+['Travis Head','AUS','BAT',200,1,1],['Mitchell Starc','AUS','PACE',200,1,1],['Trent Boult','NZ','PACE',200,1,1],
+['Matheesha Pathirana','SL','PACE',200,1,1],['Deepak Chahar','IND','PACE',200,1,1],['Steve Smith','AUS','BAT',200,1,1],
+['Jonny Bairstow','ENG','WK',200,1,0],['Devon Conway','NZ','BAT',200,1,0],['Ben Duckett','ENG','BAT',200,1,0],
+['Jake Fraser-McGurk','AUS','BAT',100,1,0],['Rilee Rossouw','SA','BAT',150,1,0],['Pathum Nissanka','SL','BAT',100,1,0],
+['Brandon King','WI','BAT',100,1,0],['Prithvi Shaw','IND','BAT',75,1,0],['Mayank Agarwal','IND','BAT',75,1,0],
+['Sarfaraz Khan','IND','BAT',75,1,0],['Shai Hope','WI','WK',150,1,0],['Finn Allen','NZ','WK',150,1,0],
+['Kusal Mendis','SL','WK',100,1,0],['Rahmanullah Gurbaz','AFG','WK',150,1,0],['KS Bharat','IND','WK',75,1,0],
+['Daryl Mitchell','NZ','AR',200,1,0],['Jason Holder','WI','AR',200,1,0],['Moeen Ali','ENG','AR',200,1,0],
+['Michael Bracewell','NZ','AR',150,1,0],['Sikandar Raza','ZIM','AR',100,1,0],['Mitchell Owen','AUS','AR',100,1,0],
+['Aaron Hardie','AUS','AR',100,1,0],['Vijay Shankar','IND','AR',50,1,0],
+['Mark Wood','ENG','PACE',200,1,0],['Gerald Coetzee','SA','PACE',150,1,0],['Alzarri Joseph','WI','PACE',150,1,0],
+['Spencer Johnson','AUS','PACE',150,1,0],['Fazalhaq Farooqi','AFG','PACE',150,1,0],['Naveen-ul-Haq','AFG','PACE',150,1,0],
+['Umesh Yadav','IND','PACE',200,1,0],['Navdeep Saini','IND','PACE',75,1,0],['Mohit Sharma','IND','PACE',75,1,0],
+['Ishant Sharma','IND','PACE',75,1,0],['Chetan Sakariya','IND','PACE',75,1,0],['Kartik Tyagi','IND','PACE',50,1,0],
+['Adam Zampa','AUS','SPIN',200,1,0],['Maheesh Theekshana','SL','SPIN',150,1,0],['Mujeeb Ur Rahman','AFG','SPIN',150,1,0],
+['Rahul Chahar','IND','SPIN',100,1,0],['Karn Sharma','IND','SPIN',50,1,0],
+['Prashant Veer','IND','AR',50,0,0],['Mukesh Choudhary','IND','PACE',30,0,0],['Rajvardhan Hangargekar','IND','AR',30,0,0],
+['Andre Siddarth','IND','BAT',30,0,0],['Vansh Bedi','IND','WK',30,0,0],['Avanish Aravelly','IND','WK',30,0,0],
+['Abdul Basith','IND','AR',30,0,0],['Arpit Guleria','IND','PACE',30,0,0]];
+
+const KEY='ipl27-goa-v1';
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=L=>{L=+L||0;return L>=100?'₹'+(L/100).toFixed(2).replace(/\.?0+$/,'')+' Cr':'₹'+L+' L'};
+const inc=L=>L<100?5:L<200?10:L<500?20:25;
+const uid=()=>Math.random().toString(36).slice(2,9);
+const os=p=>String(p.country||'').trim().toUpperCase()!=='IND';
+const hhmm=()=>new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const tabId=uid()+uid();
+function fresh(){
+ return {
+  teams:T0.map(t=>({id:t[0],short:t[0],name:t[1],color:t[2],purse:t[3],squad:25-t[4],os:8-t[5],core:t[6]})),
+  users:[],
+  players:P0.map(p=>({id:uid(),name:p[0],country:p[1],role:p[2],base:p[3],capped:!!p[4],marquee:!!p[5],status:'pool',team:null,price:0})),
+  cur:null,last:null,log:[],seq:0,at:0,cfg:{secs:30,guard:true,cap:1800,auto:true}
+ };
+}
+function fix(s){ // fill fields added in later versions
+ s.seq=s.seq||0;s.cfg=Object.assign({secs:30,guard:true,cap:1800,auto:true},s.cfg||{});
+ if(s.cur&&s.cur.seq==null)s.cur.seq=++s.seq;return s;
+}
+function pauseLive(s){if(s.cur&&!s.cur.paused){s.cur.paused=true;s.cur.rem=s.cfg.secs*1000}}
+
+// ---------- mode ----------
+// host: this browser runs the auction (clock, rules, state) and serves it to phones over WebRTC
+// client: opened with ?room=CODE; shows the host's state and sends bids
+const QS=new URLSearchParams(location.search);
+const ROOMQ=(QS.get('room')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const PEEROPTS=QS.get('peerhost')?{host:QS.get('peerhost'),port:+(QS.get('peerport')||9000),path:'/',secure:false}:{};
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const mkCode=()=>Array.from({length:6},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('');
+let mode=ROOMQ?'client':'host',S=null,skew=0,gotState=false,netState='starting',onlineN=0;
+let myUid=lsGet('ipl27-uid');if(!myUid){myUid=uid()+uid();lsSet('ipl27-uid',myUid)}
+let code=ROOMQ||lsGet('ipl27-room');if(!code){code=mkCode();lsSet('ipl27-room',code)}
+const peerId=c=>'ipl27goa-'+c.toLowerCase();
+if(mode==='host'){try{S=JSON.parse(lsGet(KEY))}catch(e){}}
+S=fix(S&&S.teams?S:fresh());if(mode==='host')pauseLive(S);
+const isHost=()=>mode==='host';
+const saveLocal=()=>lsSet(KEY,JSON.stringify(S));
+const conns=new Map(); // host: peer id -> {c, uid, nick, want}
+let bcastT=null;
+function push(){if(mode!=='host'||bcastT)return;bcastT=setTimeout(()=>{bcastT=null;const m={t:'state',s:S,at:Date.now(),on:conns.size+1};for(const x of conns.values())try{if(x.c.open)x.c.send(m)}catch(e){}},40)}
+function commit(){if(!isHost())return;saveLocal();push();render()}
+function banner(t){const b=$('#banner');b.hidden=!t;b.textContent=t||''}
+
+const log=txt=>{S.log.unshift({t:hhmm(),txt});S.log=S.log.slice(0,150)};
+const team=id=>S.teams.find(t=>t.id===id);
+const player=id=>S.players.find(p=>p.id===id);
+const bought=t=>S.players.filter(p=>p.status==='sold'&&p.team===t.id);
+function tstat(t){
+ const b=bought(t),spent=b.reduce((a,p)=>a+p.price,0);
+ return {spent,left:t.purse-spent,squad:t.squad+b.length,os:t.os+b.filter(os).length,b};
+}
+const names={};
+const uname=u=>u.name||(u.uid&&names[u.uid])||'Player';
+const owners=t=>S.users.filter(u=>u.team===t.id).map(uname);
+const inkOn=hex=>{const n=parseInt(String(hex).slice(1),16)||0,r=n>>16,g=n>>8&255,b=n&255;return (r*299+g*587+b*114)/1000>150?'#111':'#fff'};
+const col=c=>/^#[0-9a-f]{6}$/i.test(c)?c:'#888888';
+const chip=t=>`<span class="chip" style="background:${col(t.color)};color:${inkOn(col(t.color))}">${esc(t.short)}</span>`;
+const setKey=p=>p.marquee?0:(p.capped?10:20)+Object.keys(ROLES).indexOf(p.role);
+const setName=p=>p.marquee?'Marquee set':(p.capped?'Capped ':'Uncapped ')+(ROLES[p.role]||'player').toLowerCase()+'s';
+const roleName=p=>ROLES[p.role]||'Player';
+const nextAmt=()=>{const c=S.cur;const p=player(c.pid);return c.team?c.bid+inc(c.bid):p.base};
+const now=()=>Date.now()+(mode==='client'?skew:0);
+function why(t,amt){
+ const c=S.cur;if(!c)return 'No lot';
+ const p=player(c.pid),s=tstat(t);
+ if(c.team===t.id)return 'Leading';
+ if(s.squad>=25)return 'Squad full';
+ if(os(p)&&s.os>=8)return 'Overseas full';
+ if(amt>s.left)return 'Not enough purse';
+ if(S.cfg.guard){const need=Math.max(0,18-(s.squad+1));if(s.left-amt<need*30)return 'Must keep '+fmt(need*30)}
+ return '';
+}
+
+// ---------- auction actions (host only) ----------
+function startLot(pid){
+ const p=player(pid);if(!p)return;
+ if(S.cur){const o=player(S.cur.pid);if(o&&o.id!==pid){o.status='pool';log(o.name+' withdrawn and returned to the pool')}}
+ p.status='live';
+ S.cur={pid,seq:++S.seq,bid:0,team:null,bids:[],paused:false,ends:Date.now()+S.cfg.secs*1000,rem:0};
+ S.last=null;log(p.name+' up for auction at base '+fmt(p.base));commit();
+}
+function nextLot(){
+ const q=S.players.filter(p=>p.status==='pool').sort((a,b)=>setKey(a)-setKey(b));
+ if(!q.length){dialog('Pool is empty','<p>No available players left. Use “Bring unsold back” in the Player pool for an accelerated round, or add players.</p>');return}
+ startLot(q[0].id);
+}
+function bid(tid,who){
+ const c=S.cur;if(!c)return false;
+ const t=team(tid),amt=nextAmt();
+ if(!t||why(t,amt))return false;
+ c.bids.push({team:tid,amt,prev:c.bid,prevTeam:c.team});c.bid=amt;c.team=tid;
+ resetClock();log(t.short+(who?' ('+who+')':'')+' bid '+fmt(amt)+' for '+player(c.pid).name);commit();return true;
+}
+function resetClock(){const c=S.cur;if(c.paused)c.rem=S.cfg.secs*1000;else c.ends=Date.now()+S.cfg.secs*1000}
+function undo(){
+ const c=S.cur;if(!c||!c.bids.length)return;
+ const b=c.bids.pop();c.bid=b.prev;c.team=b.prevTeam;resetClock();
+ log('Bid of '+fmt(b.amt)+(b.team?' by '+team(b.team).short:'')+' undone');commit();
+}
+function pause(){
+ const c=S.cur;if(!c)return;
+ if(c.paused){c.paused=false;c.ends=Date.now()+c.rem;log('Clock resumed')}
+ else{c.paused=true;c.rem=Math.max(0,c.ends-Date.now());log('Clock paused')}
+ commit();
+}
+function restartLot(){
+ const c=S.cur;if(!c)return;
+ c.bids=[];c.bid=0;c.team=null;c.paused=true;c.rem=S.cfg.secs*1000;c.seq=++S.seq;
+ log(player(c.pid).name+' restarted from base – press Resume to open bidding');commit();
+}
+function sell(){
+ const c=S.cur;if(!c)return;const p=player(c.pid);
+ if(!c.team){unsold();return}
+ p.status='sold';p.team=c.team;p.price=c.bid;
+ S.last={pid:p.id,sold:true};S.cur=null;
+ log('SOLD: '+p.name+' to '+team(p.team).short+' for '+fmt(p.price));commit();
+}
+function unsold(){
+ const c=S.cur;if(!c)return;const p=player(c.pid);
+ p.status='unsold';p.team=null;p.price=0;S.last={pid:p.id,sold:false};S.cur=null;
+ log('UNSOLD: '+p.name);commit();
+}
+
+// ---------- dialogs ----------
+const dlg=$('#dlg'),dform=$('#dform');let onOk=null;
+function dialog(title,body,ok,okLabel){
+ dform.innerHTML=`<h2>${esc(title)}</h2>${body}<div class="ctl">${ok?`<button class="b p" value="ok">${esc(okLabel||'Save')}</button>`:''}<button class="b" value="cancel">${ok?'Cancel':'Close'}</button></div>`;
+ onOk=ok||null;dlg.showModal();
+}
+dlg.addEventListener('close',()=>{if(dlg.returnValue==='ok'&&onOk)onOk();onOk=null});
+const teamOpts=(sel,none)=>(none?`<option value="">${none}</option>`:'')+S.teams.map(t=>`<option value="${esc(t.id)}"${t.id===sel?' selected':''}>${esc(t.short)} – ${esc(t.name)}</option>`).join('');
+const cr=v=>Math.round(parseFloat(v)*100);
+function editPrice(){
+ const c=S.cur;if(!c)return;
+ dialog('Edit current price',`<p class="note">Sets the standing bid directly. The clock restarts from ${S.cfg.secs}s. Rule checks are skipped, so check the purse.</p>
+ <div class="row"><label>Bid (₹ Cr)<input id="e-a" type="number" step="0.05" min="0" value="${(c.bid||player(c.pid).base)/100}"></label>
+ <label>Held by<select id="e-t">${teamOpts(c.team,'No bid yet')}</select></label></div>`,()=>{
+  const a=cr($('#e-a').value),t=$('#e-t').value||null;if(isNaN(a))return;
+  c.bids.push({team:t,amt:a,prev:c.bid,prevTeam:c.team});c.bid=t?a:0;c.team=t;resetClock();
+  log('Price edited: '+(t?team(t).short+' at '+fmt(a):'no standing bid'));commit();
+ });
+}
+function editSale(pid){
+ const p=player(pid);
+ dialog('Edit '+p.name,`<div class="row"><label>Price (₹ Cr)<input id="s-a" type="number" step="0.05" min="0" value="${p.price/100}"></label>
+ <label>Team<select id="s-t">${teamOpts(p.team)}</select></label></div>
+ <div class="ctl"><button class="b" type="button" id="s-pool">Return to pool</button><button class="b" type="button" id="s-re">Put up again now</button></div>`,()=>{
+  const a=cr($('#s-a').value);if(isNaN(a))return;
+  p.price=a;p.team=$('#s-t').value;log('Sale edited: '+p.name+' to '+team(p.team).short+' for '+fmt(a));commit();
+ });
+ $('#s-pool').onclick=()=>{p.status='pool';p.team=null;p.price=0;log(p.name+' sale cancelled, back in pool');dlg.close();commit()};
+ $('#s-re').onclick=()=>{p.team=null;p.price=0;log(p.name+' sale cancelled, re-auctioned');dlg.close();startLot(p.id)};
+}
+function editPlayer(pid){
+ const p=player(pid);
+ dialog('Edit player',`<div class="row"><label>Name<input id="p-n" value="${esc(p.name)}"></label><label>Country<input id="p-c" size="5" value="${esc(p.country)}"></label>
+ <label>Role<select id="p-r">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}"${k===p.role?' selected':''}>${v}</option>`).join('')}</select></label>
+ <label>Base<select id="p-b">${BASES.map(b=>`<option value="${b}"${b===p.base?' selected':''}>${fmt(b)}</option>`).join('')}</select></label>
+ <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="p-cap"${p.capped?' checked':''}>Capped</label>
+ <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="p-m"${p.marquee?' checked':''}>Marquee</label></div>
+ <div class="ctl"><button class="b" type="button" id="p-del">Delete player</button></div>`,()=>{
+  p.name=$('#p-n').value.trim()||p.name;p.country=$('#p-c').value.trim().toUpperCase()||'IND';p.role=$('#p-r').value;p.base=+$('#p-b').value;
+  p.capped=$('#p-cap').checked;p.marquee=$('#p-m').checked;commit();
+ });
+ $('#p-del').onclick=()=>{if(p.status==='live')return;S.players=S.players.filter(x=>x!==p);dlg.close();commit()};
+}
+
+// ---------- rendering ----------
+function renderHead(){
+ const sold=S.players.filter(p=>p.status==='sold'),spent=sold.reduce((a,p)=>a+p.price,0);
+ const left=S.teams.reduce((a,t)=>a+tstat(t).left,0),slots=S.teams.reduce((a,t)=>a+25-tstat(t).squad,0);
+ const online=mode==='host'?conns.size+1:onlineN;
+ $('#hstat').innerHTML=`<span><b>${fmt(left)}</b>purse left</span><span><b>${slots}</b>slots open</span><span><b>${sold.length}</b>sold · ${fmt(spent)}</span><span><b>${online}</b>${mode==='host'?'connected · you host':'connected'}</span>`;
+}
+function renderStage(){
+ const c=S.cur,el=$('#stage');
+ if(mode==='client'&&!gotState){el.innerHTML=`<div class="pname">Joining room ${esc(code)}…</div><p class="lead">${netState==='nohost'?'The auction host isn\u2019t online yet. Keep this page open – it keeps trying.':'Connecting to the auctioneer\u2019s screen.'}</p>`;return}
+ if(!c){
+  const l=S.last&&player(S.last.pid);
+  if(l){const t=l.team&&team(l.team);
+   el.innerHTML=`<div class="meta"><span>${esc(setName(l))}</span><span>${esc(l.country)} · ${roleName(l)}</span></div><div class="pname">${esc(l.name)}</div>
+   <div class="result">${S.last.sold&&t?`SOLD · ${fmt(l.price)} · ${esc(t.short)}`:'UNSOLD'}</div>
+   ${S.last.sold&&t?`<div class="lead">${esc(t.name)}${owners(t).length?' · '+esc(owners(t).join(', ')):''}</div>`:''}
+   ${S.last.sold&&t&&os(l)&&l.price>S.cfg.cap?`<div class="warn">Overseas cap: player receives ${fmt(S.cfg.cap)}; ${fmt(l.price-S.cfg.cap)} goes to BCCI player welfare. ${esc(t.short)} pays the full ${fmt(l.price)}.</div>`:''}`;
+  }else el.innerHTML=isHost()?`<div class="pname">Ready when you are</div><p class="lead">Press <b>Next player</b> to bring up the first lot from the marquee set, or pick any player from the pool. Add users and attach them to franchises in <b>Users &amp; setup</b>.</p>`
+   :`<div class="pname">Waiting for the auctioneer</div><p class="lead">The next player appears here as soon as the auctioneer puts one up.</p>`;
+  return;
+ }
+ const p=player(c.pid),t=c.team&&team(c.team),ov=os(p);
+ el.innerHTML=`<div class="meta"><span>${esc(setName(p))}</span><span>Base ${fmt(p.base)}</span><span>${p.capped?'Capped':'Uncapped'}</span></div>
+ <div class="pname">${esc(p.name)}</div>
+ <span class="tag${ov?' os':''}">${ov?'Overseas · '+esc(p.country):'Indian'}</span> <span class="tag">${roleName(p)}</span>
+ <div class="bidrow"><div><div class="lead">${t?'Current bid':'Opening bid'}</div><div class="bid">${fmt(t?c.bid:p.base)}</div>
+ <div class="lead">${t?`Held by ${chip(t)} <b>${esc(t.name)}</b>${owners(t).length?' · '+esc(owners(t).join(', ')):''}`:'Waiting for the first bid'}</div></div>
+ <div class="clock" id="clock"><b id="secs">–</b><span class="lead" id="clab"></span></div></div>
+ <div class="bar" id="barw"><i id="bar"></i></div>
+ ${ov&&t&&c.bid>S.cfg.cap?`<div class="warn">Above the overseas cap of ${fmt(S.cfg.cap)}: the excess goes to BCCI player welfare.</div>`:''}`;
+ tick();
+}
+let want=null,pending=null,nick='';
+const me=()=>myUid?S.users.find(u=>u.uid===myUid):null;
+function renderMine(){
+ const el=$('#mybar');
+ if(mode!=='client'){el.innerHTML='';el.hidden=true;$('#clientnote').textContent='';return}
+ el.hidden=false;
+ const u=me(),c=S.cur;
+ if(!gotState){el.innerHTML='';el.hidden=true;return}
+ if(!conn||!conn.open){el.innerHTML=`<div><b>Reconnecting…</b> <span class="note">Bids are paused on this phone until the auctioneer\u2019s screen answers.</span></div>`;return}
+ if(!u){
+  if(document.activeElement&&document.activeElement.id==='nick')return;
+  el.style.removeProperty('--c');
+  el.innerHTML=`<div style="flex:1 1 300px"><h3>Join a franchise to bid</h3><div class="row"><label>Your name<input id="nick" value="${esc(nick)}" placeholder="Shown to everyone"></label></div>
+  <div class="pick" style="margin-top:8px">${S.teams.map(t=>`<button class="b sm" data-want="${esc(t.id)}"${want===t.id?' style="outline:3px solid var(--acc)"':''}>${chip(t)} ${esc(t.short)}</button>`).join('')}</div>
+  ${want?`<p class="note">Asked to join ${esc(want)}. Waiting for the auctioneer to attach you…</p>`:''}</div>`;
+  return;
+ }
+ const t=team(u.team);el.style.setProperty('--c',col(t.color));
+ let btn='';
+ if(c){const amt=nextAmt(),w=why(t,amt),wait=pending&&pending.lot===c.seq&&pending.amt===amt&&Date.now()-pending.t<4000;
+  btn=`<button class="big" id="mybid"${w||wait||c.paused?' disabled':''}>${wait?'Sending…':c.paused?'Paused':w?esc(w):'Bid '+fmt(amt)}</button>`}
+ else btn=`<span class="note">Bidding opens when the next player is up.</span>`;
+ const s=tstat(t);
+ el.innerHTML=`<div><div class="note">You are bidding as</div><div class="s" style="font:600 30px/1 Teko,sans-serif">${chip(t)} ${esc(t.name)}</div>
+ <div class="note">${esc(uname(u))} · ${fmt(s.left)} left · ${25-s.squad} slots · ${8-s.os} overseas</div></div>${btn}`;
+ $('#clientnote').textContent='Space bar bids too. Bids go to the auctioneer’s screen; if two arrive together, the first one counts.';
+}
+function renderButtons(){
+ const c=S.cur,amt=c?nextAmt():0,h=isHost();
+ $('#tbtns').innerHTML=S.teams.map((t,i)=>{
+  const s=tstat(t),w=c?why(t,amt):'No lot',lead=c&&c.team===t.id,o=owners(t);
+  return `<button class="tb${lead?' lead':''}" style="--c:${col(t.color)}" ${h?`data-bid="${esc(t.id)}"`:''}${w||!h?' disabled':''} title="${esc(w||'Bid '+fmt(amt))}">
+  ${h?`<span class="k">${(i+1)%10}</span>`:''}<span class="s"><i></i>${esc(t.short)}</span>
+  <small>${o.length?esc(o.join(', ')):'No user yet'}</small>
+  <small>${fmt(s.left)} · ${25-s.squad} slots · ${8-s.os} OS</small>
+  <small class="nb">${lead?'Leading':c?(w?esc(w):'Can bid '+fmt(amt)):''}</small></button>`}).join('');
+ if(!h)return;
+ const has=!!c;
+ $('#ctl').innerHTML=`<button class="b p" data-a="next">${has?'Withdraw & next player':'Next player'}</button>
+ <button class="b" data-a="pause"${has?'':' disabled'}>${c&&c.paused?'Resume clock':'Pause clock'}</button>
+ <button class="b" data-a="undo"${c&&c.bids.length?'':' disabled'}>Undo bid</button>
+ <button class="b" data-a="edit"${has?'':' disabled'}>Edit price</button>
+ <button class="b" data-a="restart"${has?'':' disabled'}>Restart player</button>
+ <button class="b g" data-a="sell"${c&&c.team?'':' disabled'}>Sold now</button>
+ <button class="b" data-a="unsold"${has?'':' disabled'}>Unsold</button>`;
+}
+function renderBoard(){
+ $('#board').innerHTML=`<table><thead><tr><th>Team</th><th class="n">Purse left</th><th class="n">Squad</th><th class="n">OS</th></tr></thead><tbody>${
+  S.teams.map(t=>{const s=tstat(t);return `<tr><td>${chip(t)}</td><td class="n">${fmt(s.left)}</td><td class="n">${s.squad}/25</td><td class="n">${s.os}/8</td></tr>`}).join('')}</tbody></table>`;
+ $('#log').innerHTML=S.log.slice(0,120).map(l=>`<li><time>${esc(l.t)}</time>${esc(l.txt)}</li>`).join('')||'<li class="note">Nothing yet.</li>';
+}
+function renderTeams(){
+ const h=isHost();
+ $('#teamcards').innerHTML=S.teams.map(t=>{const s=tstat(t),o=owners(t);
+  return `<div class="panel tcard" style="--c:${col(t.color)}"><h2>${esc(t.name)}</h2>
+  <div class="note">${o.length?'Users: '+esc(o.join(', ')):'No user attached'}</div>
+  <div class="nums"><div><b>${fmt(s.left)}</b>left of ${fmt(t.purse)}</div><div><b>${s.squad}/25</b>squad${s.squad<18?' · needs '+(18-s.squad):''}</div><div><b>${s.os}/8</b>overseas</div></div>
+  <div class="meter"><i style="width:${t.purse?Math.min(100,s.spent/t.purse*100):0}%"></i></div>
+  <h3>Bought in Goa (${s.b.length})</h3>
+  <ul class="plist">${s.b.map(p=>`<li><span>${esc(p.name)} <span class="note">${os(p)?esc(p.country):''} ${roleName(p)}</span></span><span><b>${fmt(p.price)}</b>${h?` <button class="b sm" data-sale="${esc(p.id)}">Edit</button>`:''}</span></li>`).join('')||'<li class="note">None yet</li>'}</ul>
+  <h3 style="margin-top:12px">Already in squad (${t.squad}, ${t.os} overseas)</h3>
+  <p class="note" style="margin:0">Core: ${esc(t.core)||'–'}</p></div>`}).join('');
+}
+function renderPool(){
+ const q=$('#q').value.trim().toLowerCase(),f=$('#qf').value,h=isHost();
+ const rows=S.players.filter(p=>(f==='all'||p.status===f||(f==='pool'&&p.status==='live'))&&(!q||String(p.name).toLowerCase().includes(q)||String(p.country).toLowerCase().includes(q)))
+  .sort((a,b)=>setKey(a)-setKey(b)||String(a.name).localeCompare(b.name));
+ $('#ptable').innerHTML=`<thead><tr><th>Player</th><th>Set</th><th>Country</th><th class="n">Base</th><th>Status</th>${h?'<th></th>':''}</tr></thead><tbody>${
+  rows.map(p=>{const t=p.team&&team(p.team);return `<tr><td><b>${esc(p.name)}</b></td><td>${esc(setName(p))}</td><td>${esc(p.country)}${os(p)?' · OS':''}</td><td class="n">${fmt(p.base)}</td>
+  <td><span class="st ${esc(p.status)}">${p.status==='sold'&&t?'Sold '+esc(t.short)+' '+fmt(p.price):p.status==='live'?'On the block':p.status==='pool'?'Available':'Unsold'}</span></td>
+  ${h?`<td><div class="row">${p.status==='live'?'':p.status==='sold'?`<button class="b sm" data-sale="${esc(p.id)}">Edit sale</button>`:`<button class="b sm p" data-up="${esc(p.id)}">Put up</button>`}<button class="b sm" data-ep="${esc(p.id)}">Edit</button></div></td>`:''}</tr>`}).join('')}</tbody>`;
+}
+function renderOnline(){
+ const el=$('#otable'),ps=[...conns.values()];
+ el.innerHTML=ps.length?`<thead><tr><th>Person</th><th>Asked for</th><th>Franchise</th></tr></thead><tbody>${ps.map(p=>{
+  const u=p.uid&&S.users.find(x=>x.uid===p.uid);
+  return `<tr><td><span class="dot"></span>${esc(p.nick||(u&&uname(u))||'Someone')}</td><td>${esc(p.want||'–')}</td>
+  <td>${p.uid?`<select data-link="${esc(p.uid)}" data-nick="${esc(p.nick)}">${teamOpts(u&&u.team,'Not attached')}</select>`:'…'}</td></tr>`}).join('')}</tbody>`
+  :'<tbody><tr><td class="note">Nobody has joined yet. Share the room code or link.</td></tr></tbody>';
+}
+function renderInvite(){
+ if(mode!=='host')return;
+ const link=location.origin+location.pathname+'?room='+code+(PEEROPTS.host?'&peerhost='+PEEROPTS.host+'&peerport='+PEEROPTS.port:'');
+ let qr='';try{const q=qrcode(0,'M');q.addData(link);q.make();qr=q.createSvgTag({cellSize:4,margin:2,scalable:true})}catch(e){}
+ const st={live:'Live – phones can join',starting:'Starting…',busy:'Reclaiming this code…',offline:'Offline – retrying'}[netState]||netState;
+ $('#invite').innerHTML=`<h2>Invite players</h2><div class="row" style="align-items:center;gap:16px"><div class="qr">${qr}</div>
+ <div><div class="note">Room code</div><div class="code">${esc(code)}</div><div class="note"><span class="dot${netState==='live'?'':' off'}"></span>${esc(st)} · ${conns.size} joined</div>
+ <div class="row" style="margin-top:8px"><button class="b sm" id="cplink">Copy link</button></div><div class="note" id="cpmsg" style="word-break:break-all">${esc(link)}</div></div></div>`;
+ $('#cplink').onclick=async()=>{try{await navigator.clipboard.writeText(link);$('#cpmsg').textContent='Copied: '+link}catch(e){}};
+}
+function renderSetup(){
+ if(!isHost())return;
+ if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#v-setup'))return; // don't rebuild a field being typed in
+ $('#au-t').innerHTML=teamOpts();
+ const onl=new Set([...conns.values()].map(p=>p.uid).filter(Boolean));
+ $('#utable').innerHTML=S.users.length?`<thead><tr><th>User</th><th>Franchise</th><th></th></tr></thead><tbody>${S.users.map(u=>`<tr><td>${u.uid?`<span class="dot${onl.has(u.uid)?'':' off'}"></span>`:''}${esc(uname(u))}${u.uid?' <span class="note">own device</span>':''}</td><td><select data-ut="${esc(u.id)}">${teamOpts(u.team)}</select></td><td><button class="b sm" data-ud="${esc(u.id)}">Remove</button></td></tr>`).join('')}</tbody>`:'<tbody><tr><td class="note">No users yet. Add a name and pick a franchise, or share the link so people can join from their own phones.</td></tr></tbody>';
+ $('#ttable').innerHTML=`<thead><tr><th>Team</th><th>Purse left (₹ Cr)</th><th>In squad</th><th>Overseas in squad</th><th>Slots open</th><th>Core players</th></tr></thead><tbody>${
+  S.teams.map(t=>`<tr><td>${chip(t)} ${esc(t.name)}</td><td><input type="number" step="0.05" style="width:100px" data-tf="purse" data-t="${esc(t.id)}" value="${t.purse/100}"></td>
+  <td><input type="number" min="0" max="25" style="width:70px" data-tf="squad" data-t="${esc(t.id)}" value="${t.squad}"></td>
+  <td><input type="number" min="0" max="8" style="width:70px" data-tf="os" data-t="${esc(t.id)}" value="${t.os}"></td>
+  <td>${25-t.squad} (${8-t.os} OS)</td><td><input style="width:100%;min-width:220px" data-tf="core" data-t="${esc(t.id)}" value="${esc(t.core)}"></td></tr>`).join('')}</tbody>`;
+ $('#cfg-s').value=S.cfg.secs;$('#cfg-c').value=S.cfg.cap/100;$('#cfg-g').checked=S.cfg.guard;$('#cfg-a').checked=S.cfg.auto;
+ renderOnline();
+}
+function render(){
+ document.body.classList.toggle('client',mode==='client');
+ $('#rsecs').textContent=S.cfg.secs;
+ renderHead();renderInvite();renderStage();renderMine();renderButtons();renderBoard();renderTeams();renderPool();renderSetup();
+}
+
+// ---------- clock ----------
+function tick(){
+ const c=S.cur;if(!c)return;
+ const ms=c.paused?c.rem:Math.max(0,c.ends-now()),sec=Math.ceil(ms/1000);
+ const se=$('#secs');if(!se)return;
+ se.textContent=sec;$('#clab').textContent=c.paused?'Paused':ms<=0&&mode==='client'?'closing…':c.team?'to sold':'to unsold';
+ const hot=sec<=10&&!c.paused;$('#clock').classList.toggle('hot',hot);$('#barw').classList.toggle('hot',hot);
+ $('#bar').style.width=Math.min(100,ms/(S.cfg.secs*1000)*100)+'%';
+ if(isHost()&&!c.paused&&ms<=0)sell();
+}
+setInterval(tick,200);
+
+// ---------- events ----------
+function myBid(){
+ const c=S.cur,u=me();if(!c||!u||!conn||!conn.open||c.paused)return;
+ const t=team(u.team),amt=nextAmt();if(why(t,amt))return;
+ pending={lot:c.seq,amt,t:Date.now()};
+ try{conn.send({t:'bid',lot:c.seq,amt,n:Date.now()+Math.random()})}catch(e){}
+ renderMine();setTimeout(renderMine,4100);
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.id==='mybid'){myBid();return}
+ if(b.dataset.want){want=b.dataset.want;const n=$('#nick');nick=n?n.value.trim().slice(0,40):nick;lsSet('ipl27-nick',nick);sendJoin();renderMine();return}
+ if(b.dataset.v){show(b.dataset.v);return}
+ if(!isHost())return;
+ if(b.dataset.bid){bid(b.dataset.bid);return}
+ if(b.dataset.a){({next:nextLot,pause,undo,edit:editPrice,restart:restartLot,sell,unsold})[b.dataset.a]();return}
+ if(b.dataset.sale){editSale(b.dataset.sale);return}
+ if(b.dataset.up){startLot(b.dataset.up);show('floor');return}
+ if(b.dataset.ep){editPlayer(b.dataset.ep);return}
+ if(b.dataset.ud){S.users=S.users.filter(u=>u.id!==b.dataset.ud);commit();return}
+});
+function show(v){
+ for(const t of document.querySelectorAll('#tabs button'))t.setAttribute('aria-selected',t.dataset.v===v);
+ for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!=='v-'+v;
+}
+document.addEventListener('change',e=>{
+ const el=e.target;if(!isHost())return;
+ if(el.dataset.ut){const u=S.users.find(x=>x.id===el.dataset.ut);if(u){u.team=el.value;commit()}}
+ else if(el.dataset.link){link(el.dataset.link,el.value,el.dataset.nick)}
+ else if(el.dataset.tf){const t=team(el.dataset.t),f=el.dataset.tf;
+  if(f==='core')t.core=el.value;else if(f==='purse')t.purse=cr(el.value)||0;else t[f]=Math.max(0,Math.min(f==='os'?8:25,parseInt(el.value)||0));el.blur();commit()}
+ else if(el.id==='cfg-s'){S.cfg.secs=Math.max(5,Math.min(120,parseInt(el.value)||30));commit()}
+ else if(el.id==='cfg-c'){S.cfg.cap=cr(el.value)||0;commit()}
+ else if(el.id==='cfg-g'){S.cfg.guard=el.checked;commit()}
+ else if(el.id==='cfg-a'){S.cfg.auto=el.checked;commit()}
+});
+function link(id,tid,nk){
+ let u=S.users.find(x=>x.uid===id);
+ if(!tid){if(u){S.users=S.users.filter(x=>x!==u);log(uname(u)+' detached')}commit();return}
+ if(!team(tid))return;
+ if(u){u.team=tid;if(nk)u.name=nk}else{u={id:uid(),uid:id,name:nk||'',team:tid};S.users.push(u)}
+ log(uname(u)+' joined '+tid);commit();
+}
+$('#q').addEventListener('input',renderPool);
+document.addEventListener('input',e=>{if(e.target.id==='nick')nick=e.target.value.trim().slice(0,40)});$('#qf').addEventListener('change',renderPool);
+$('#addu').addEventListener('submit',e=>{e.preventDefault();const n=$('#au-n').value.trim();if(!n)return;S.users.push({id:uid(),name:n,team:$('#au-t').value});$('#au-n').value='';log(n+' joined '+team($('#au-t').value).short);$('#au-n').blur();commit()});
+$('#ap-r').innerHTML=Object.entries(ROLES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+$('#ap-b').innerHTML=BASES.map(b=>`<option value="${b}"${b===200?' selected':''}>${fmt(b)}</option>`).join('');
+$('#addp').addEventListener('submit',e=>{e.preventDefault();const n=$('#ap-n').value.trim();if(!n)return;
+ S.players.push({id:uid(),name:n,country:($('#ap-c').value.trim()||'IND').toUpperCase(),role:$('#ap-r').value,base:+$('#ap-b').value,capped:$('#ap-cap').checked,marquee:$('#ap-m').checked,status:'pool',team:null,price:0});
+ $('#ap-n').value='';commit()});
+$('#bulkgo').onclick=()=>{let n=0;
+ for(const line of $('#bulk').value.split('\n')){const f=line.split(',').map(x=>x.trim());if(!f[0])continue;
+  const role=(f[2]||'BAT').toUpperCase(),base=parseInt(f[3])||30;
+  S.players.push({id:uid(),name:f[0],country:(f[1]||'IND').toUpperCase(),role:ROLES[role]?role:'BAT',base,capped:!/^n/i.test(f[4]||'y'),marquee:false,status:'pool',team:null,price:0});n++}
+ $('#bulk').value='';log(n+' players added to the pool');commit()};
+$('#clearpool').onclick=()=>dialog('Remove players?','<p>Removes every available and unsold player from the pool. Sold players stay.</p>',()=>{S.players=S.players.filter(p=>p.status==='sold'||p.status==='live');commit()},'Remove');
+$('#requeue').onclick=()=>{if(!isHost())return;const u=S.players.filter(p=>p.status==='unsold');u.forEach(p=>p.status='pool');log(u.length+' unsold players back in the pool for an accelerated round');commit()};
+$('#exp').onclick=async()=>{const s=JSON.stringify(S);$('#io').value=s;try{await navigator.clipboard.writeText(s);$('#iomsg').textContent='Copied.'}catch(e){$('#iomsg').textContent='Shown above – select and copy it.'}};
+$('#imp').onclick=()=>{try{const n=JSON.parse($('#io').value);if(!n.teams||!n.players)throw 0;S=fix(n);pauseLive(S);commit();$('#iomsg').textContent='Loaded.'}catch(e){$('#iomsg').textContent='That is not a saved auction.'}};
+$('#reset').onclick=()=>dialog('Reset the whole auction?','<p>All sales, bids, users and edits are cleared for everyone.</p>',()=>{S=fresh();commit()},'Reset');
+document.addEventListener('keydown',e=>{
+ if(dlg.open||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||$('#v-floor').hidden)return;
+ if(mode==='client'){if(e.key===' '){e.preventDefault();myBid()}return}
+ if(/^[0-9]$/.test(e.key)){const t=S.teams[(+e.key+9)%10];if(t)bid(t.id)}
+ else if(e.key===' '){e.preventDefault();pause()}
+ else if(e.key==='u'||e.key==='U')undo();
+});
+render();
+
+// ---------- live: host serves phones over WebRTC (PeerJS) ----------
+const seen={};let peer=null,conn=null,retryT=null;
+nick=lsGet('ipl27-nick')||'';
+function sendJoin(){if(conn&&conn.open)try{conn.send({t:'join',uid:myUid,nick,want})}catch(e){}}
+const str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
+function hostMsg(id,d){
+ const x=conns.get(id);if(!x||!d||typeof d!=='object')return;
+ if(d.t==='join'){
+  x.uid=str(d.uid,40);x.nick=str(d.nick,40);x.want=str(d.want,8)||null;
+  const u=x.uid&&S.users.find(y=>y.uid===x.uid);
+  if(u&&x.nick&&u.name!==x.nick){u.name=x.nick;commit()}
+  else if(!u&&x.uid&&S.cfg.auto&&x.want&&team(x.want))link(x.uid,x.want,x.nick);
+  else {renderHead();renderSetup();renderInvite()}
+ }else if(d.t==='bid'){
+  if(d.n===seen[id])return;seen[id]=d.n;
+  const u=x.uid&&S.users.find(y=>y.uid===x.uid),c=S.cur;
+  if(u&&c&&!c.paused&&d.lot===c.seq&&d.amt===nextAmt())bid(u.team,uname(u));
+ }
+}
+function startHost(){
+ netState='starting';render();
+ peer=new Peer(peerId(code),Object.assign({debug:0},PEEROPTS));
+ peer.on('open',()=>{netState='live';banner('');render()});
+ peer.on('connection',c=>{
+  c.on('open',()=>{conns.set(c.peer,{c,uid:null,nick:'',want:null});try{c.send({t:'state',s:S,at:Date.now(),on:conns.size+1})}catch(e){}push();renderHead();renderSetup();renderInvite()});
+  c.on('data',d=>hostMsg(c.peer,d));
+  const gone=()=>{if(conns.get(c.peer)&&conns.get(c.peer).c===c){conns.delete(c.peer);push();renderHead();renderSetup();renderInvite()}};
+  c.on('close',gone);c.on('error',gone);
+ });
+ peer.on('disconnected',()=>{if(peer.destroyed)return;netState='offline';renderInvite();setTimeout(()=>{try{if(!peer.destroyed)peer.reconnect()}catch(e){}},2000)});
+ peer.on('error',e=>{
+  if(e.type==='unavailable-id'){netState='busy';renderInvite();peer.destroy();setTimeout(startHost,5000)}
+  else if(['network','server-error','socket-error','socket-closed'].includes(e.type)){netState='offline';banner('Can\u2019t reach the connection service. Bidding from phones is paused; you can keep bidding from this screen.');renderInvite()}
+ });
+}
+function startClient(){
+ peer=new Peer(Object.assign({debug:0},PEEROPTS));
+ peer.on('open',connect);
+ peer.on('error',e=>{
+  if(e.type==='peer-unavailable'){netState='nohost';if(!gotState)renderStage();else banner('The auctioneer\u2019s screen went offline. Reconnecting…');schedule()}
+  else if(['network','server-error','socket-error','socket-closed'].includes(e.type)){banner('Connection problem. Retrying…');schedule()}
+ });
+ peer.on('disconnected',()=>{setTimeout(()=>{try{if(!peer.destroyed)peer.reconnect()}catch(e){}},2000)});
+}
+function schedule(){clearTimeout(retryT);retryT=setTimeout(connect,3500)}
+function connect(){
+ if(!peer||peer.destroyed||peer.disconnected)return schedule();
+ if(conn){try{conn.close()}catch(e){}}
+ const c=conn=peer.connect(peerId(code),{reliable:true});
+ c.on('open',()=>{if(c!==conn)return;netState='live';banner('');sendJoin();renderMine()});
+ c.on('data',d=>{if(c!==conn||!d||d.t!=='state'||!d.s||!d.s.teams)return;
+  S=fix(d.s);skew=(+d.at||Date.now())-Date.now();onlineN=+d.on||0;gotState=true;
+  if(pending&&S.cur&&(S.cur.seq!==pending.lot||S.cur.bid>=pending.amt))pending=null;
+  if(!me()&&want)sendJoin();
+  render()});
+ c.on('close',()=>{if(c!==conn)return;conn=null;banner('Lost the auctioneer\u2019s screen. Reconnecting…');renderMine();schedule()});
+}
+$('#newcode').onclick=()=>dialog('New room code?','<p>Everyone connected now is dropped and has to join again with the new code.</p>',()=>{code=mkCode();lsSet('ipl27-room',code);for(const x of conns.values())try{x.c.close()}catch(e){};conns.clear();if(peer)peer.destroy();startHost()},'New code');
+$('#joinf').addEventListener('submit',e=>{e.preventDefault();const c=$('#joinc').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c)location.search='?room='+c});
+if(typeof Peer==='undefined')banner('The connection library didn\u2019t load, so phones can\u2019t join. This screen still works on its own.');
+else if(mode==='host')startHost();else startClient();
+render();
+}
+</script>
+</body>
+</html>
