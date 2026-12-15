@@ -156,7 +156,7 @@ tr.hl td{background:color-mix(in srgb,var(--c) 18%,transparent);font-weight:600}
     <div id="mybar" class="mybar" hidden></div>
     <div class="tbtns" id="tbtns"></div>
     <div class="ctl host-only" id="ctl"></div>
-    <p class="note host-only">Keys: 1–9 and 0 bid for the teams in order · Space pauses or resumes · U undoes the last bid. Players who joined from their own device bid from there; you can still bid for anyone here.</p>
+    <p class="note host-only">Keys: 1–9 and 0 bid for the teams in order · Space pauses or resumes · U undoes the last bid · R brings up a random player from the current set. With Auto-run on, the next random player comes up 5 seconds after each result; when a set finishes you get a popup to start the next one. Players who joined from their own device bid from there; you can still bid for anyone here.</p>
     <p class="note" id="clientnote"></p>
    </div>
    <div class="side">
@@ -291,11 +291,11 @@ function fresh(){
   teams:T0.map(t=>({id:t[0],short:t[0],name:t[1],color:t[2],purse:t[3],squad:t[4],os:t[5],ret:t[6],retained:t[7].map(r=>({name:r[0],country:r[1],os:!!r[2],role:r[3],price:r[4],traded:!!r[5]}))})),
   users:[],
   players:P0.concat(EXTRA).map(p=>({id:uid(),sr:p[0],set:p[1],code:p[2],name:p[3],country:p[4],os:!!p[5],role:p[6],base:p[7],capped:!!p[8],status:'pool',team:null,price:0})),
-  cur:null,last:null,log:[],seq:0,at:0,cfg:{secs:30,guard:true,cap:1800,auto:true}
+  cur:null,last:null,log:[],seq:0,at:0,cfg:{secs:30,guard:true,cap:1800,auto:true,autoNext:false}
  };
 }
 function fix(s){ // fill fields added in later versions
- s.seq=s.seq||0;s.cfg=Object.assign({secs:30,guard:true,cap:1800,auto:true},s.cfg||{});
+ s.seq=s.seq||0;s.cfg=Object.assign({secs:30,guard:true,cap:1800,auto:true,autoNext:false},s.cfg||{});
  if(s.cur&&s.cur.seq==null)s.cur.seq=++s.seq;return s;
 }
 function pauseLive(s){if(s.cur&&!s.cur.paused){s.cur.paused=true;s.cur.rem=s.cfg.secs*1000}}
@@ -366,9 +366,33 @@ function why(t,amt){
 function startLot(pid){
  const p=player(pid);if(!p)return;
  if(S.cur){const o=player(S.cur.pid);if(o&&o.id!==pid){o.status='pool';log(o.name+' withdrawn and returned to the pool')}}
- p.status='live';
+ p.status='live';S.setNow=p.set||40;S.ended=null;autoAt=0;
  S.cur={pid,seq:++S.seq,bid:0,team:null,bids:[],paused:false,ends:Date.now()+S.cfg.secs*1000,rem:0};
  S.last=null;log(p.name+' up for auction at base '+fmt(p.base));commit();
+}
+// ----- sets: random pick within the current set, popup when a set is finished -----
+let autoAt=0;
+const setOf=p=>p.set||40;
+const poolIn=n=>S.players.filter(p=>p.status==='pool'&&setOf(p)===n);
+const minSet=()=>{const q=S.players.filter(p=>p.status==='pool');return q.length?Math.min(...q.map(setOf)):null};
+const codeOf=n=>{const p=S.players.find(x=>setOf(x)===n);return p&&p.code&&p.code!=='ADD'?p.code:'Added'};
+const setLabel=n=>'Set '+n+' ('+codeOf(n)+')';
+function randomNext(){
+ if(S.cur)return;autoAt=0;
+ let n=S.setNow;if(n==null||!poolIn(n).length){if(n!=null&&S.players.some(p=>setOf(p)===n)){setEnded(n,false);return}n=minSet()}
+ if(n==null){dialog('Pool is empty','<p>No available players left. Use “Bring unsold back” in the Player pool for an accelerated round, or add players.</p>');return}
+ const c=poolIn(n);startLot(c[Math.floor(Math.random()*c.length)].id);
+}
+function setEnded(n,fresh){
+ autoAt=0;
+ const ps=S.players.filter(p=>setOf(p)===n),sold=ps.filter(p=>p.status==='sold').length,uns=ps.filter(p=>p.status==='unsold').length,nx=minSet();
+ if(fresh){S.ended={set:n,label:setLabel(n),sold,uns};log(setLabel(n)+' ended: '+sold+' sold, '+uns+' unsold');commit()}
+ dialog(setLabel(n)+' ended',`<p><b>${sold}</b> sold · <b>${uns}</b> unsold.</p><p>${nx!=null?`Next up: <b>${esc(setLabel(nx))}</b> with ${poolIn(nx).length} players.`:'No players left in the pool. Use “Bring unsold back” in the Player pool for an accelerated round.'}</p>`,
+  nx!=null?()=>{S.setNow=nx;randomNext()}:null,nx!=null?'Start '+setLabel(nx):'');
+}
+function afterResult(n){
+ if(!poolIn(n).length)setEnded(n,true);
+ else if(S.cfg.autoNext)autoAt=Date.now()+5000;
 }
 function nextLot(){
  const q=S.players.filter(p=>p.status==='pool').sort((a,b)=>setKey(a)-setKey(b));
@@ -404,12 +428,12 @@ function sell(){
  if(!c.team){unsold();return}
  p.status='sold';p.team=c.team;p.price=c.bid;p.soldAt=Date.now();
  S.last={pid:p.id,sold:true};S.cur=null;
- log('SOLD: '+p.name+' to '+team(p.team).short+' for '+fmt(p.price));commit();
+ log('SOLD: '+p.name+' to '+team(p.team).short+' for '+fmt(p.price));commit();afterResult(setOf(p));
 }
 function unsold(){
  const c=S.cur;if(!c)return;const p=player(c.pid);
  p.status='unsold';p.team=null;p.price=0;S.last={pid:p.id,sold:false};S.cur=null;
- log('UNSOLD: '+p.name);commit();
+ log('UNSOLD: '+p.name);commit();afterResult(setOf(p));
 }
 
 // ---------- dialogs ----------
@@ -472,8 +496,9 @@ function renderStage(){
    el.innerHTML=`<div class="meta"><span>${esc(setName(l))}</span><span>${esc(l.country)} · ${roleName(l)}</span></div><div class="pname">${esc(l.name)}</div>
    <div class="result">${S.last.sold&&t?`SOLD · ${fmt(l.price)} · ${esc(t.short)}`:'UNSOLD'}</div>
    ${S.last.sold&&t?`<div class="lead">${esc(t.name)}${owners(t).length?' · '+esc(owners(t).join(', ')):''}</div>`:''}
+   ${S.ended?`<div class="warn"><b>${esc(S.ended.label)} ended</b> · ${S.ended.sold} sold · ${S.ended.uns} unsold</div>`:''}<div class="lead" id="autonote"></div>
    ${S.last.sold&&t&&os(l)&&l.price>S.cfg.cap?`<div class="warn">Overseas cap: player receives ${fmt(S.cfg.cap)}; ${fmt(l.price-S.cfg.cap)} goes to BCCI player welfare. ${esc(t.short)} pays the full ${fmt(l.price)}.</div>`:''}`;
-  }else el.innerHTML=isHost()?`<div class="pname">Ready when you are</div><p class="lead">Press <b>Next player</b> to bring up lot 1 (set 1, BA1) in the official order, or pick any player from the pool. Add users and attach them to franchises in <b>Users &amp; setup</b>.</p>`
+  }else el.innerHTML=isHost()?`<div class="pname">Ready when you are</div><p class="lead">Press <b>Random player</b> to start set 1 (BA1) with a random player from it, or <b>Next in list</b> for the official order, or pick any player from the pool. Add users and attach them to franchises in <b>Users &amp; setup</b>.</p>`
    :`<div class="pname">Waiting for the auctioneer</div><p class="lead">The next player appears here as soon as the auctioneer puts one up.</p>`;
   return;
  }
@@ -529,7 +554,9 @@ function renderButtons(){
   <small class="nb">${lead?'Leading':c?(w?esc(w):'Can bid '+fmt(amt)):''}</small></button>`}).join('');
  if(!h)return;
  const has=!!c;
- $('#ctl').innerHTML=`<button class="b p" data-a="next">${has?'Withdraw & next player':'Next player'}</button>
+ $('#ctl').innerHTML=`<button class="b p" data-a="rand"${has?' disabled':''}>Random player${S.setNow!=null?' · set '+S.setNow:''}</button>
+ <label class="b" style="display:inline-flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="cfg-an"${S.cfg.autoNext?' checked':''}>Auto-run</label>
+ <button class="b" data-a="next">${has?'Withdraw & next in list':'Next in list'}</button>
  <button class="b" data-a="pause"${has?'':' disabled'}>${c&&c.paused?'Resume clock':'Pause clock'}</button>
  <button class="b" data-a="undo"${c&&c.bids.length?'':' disabled'}>Undo bid</button>
  <button class="b" data-a="edit"${has?'':' disabled'}>Edit price</button>
@@ -645,6 +672,7 @@ function render(){
 
 // ---------- clock ----------
 function tick(){
+ if(autoAt&&isHost()&&!S.cur){const r=Math.ceil((autoAt-Date.now())/1000),an=$('#autonote');if(an)an.textContent=r>0?'Next random player in '+r+'s…':'';if(Date.now()>=autoAt&&!dlg.open)randomNext()}
  const c=S.cur;if(!c)return;
  const ms=c.paused?c.rem:Math.max(0,c.ends-now()),sec=Math.ceil(ms/1000);
  const se=$('#secs');if(!se)return;
@@ -671,7 +699,7 @@ document.addEventListener('click',e=>{
  if(b.dataset.topen!=null){tsel=b.dataset.topen||null;renderTeams();window.scrollTo(0,0);return}
  if(!isHost())return;
  if(b.dataset.bid){bid(b.dataset.bid);return}
- if(b.dataset.a){({next:nextLot,pause,undo,edit:editPrice,restart:restartLot,sell,unsold})[b.dataset.a]();return}
+ if(b.dataset.a){({next:nextLot,rand:randomNext,pause,undo,edit:editPrice,restart:restartLot,sell,unsold})[b.dataset.a]();return}
  if(b.dataset.sale){editSale(b.dataset.sale);return}
  if(b.dataset.up){startLot(b.dataset.up);show('floor');return}
  if(b.dataset.ep){editPlayer(b.dataset.ep);return}
@@ -694,6 +722,7 @@ document.addEventListener('change',e=>{
  else if(el.id==='cfg-s'){S.cfg.secs=Math.max(5,Math.min(120,parseInt(el.value)||30));commit()}
  else if(el.id==='cfg-c'){S.cfg.cap=cr(el.value)||0;commit()}
  else if(el.id==='cfg-g'){S.cfg.guard=el.checked;commit()}
+ else if(el.id==='cfg-an'){S.cfg.autoNext=el.checked;if(!el.checked)autoAt=0;else if(!S.cur&&!S.ended&&S.last)autoAt=Date.now()+5000;log('Auto-run '+(el.checked?'on':'off'));commit()}
 });
 function link(id,tid,nk){
  let u=S.users.find(x=>x.uid===id);
@@ -730,6 +759,7 @@ document.addEventListener('keydown',e=>{
  if(/^[0-9]$/.test(e.key)){const t=S.teams[(+e.key+9)%10];if(t)bid(t.id)}
  else if(e.key===' '){e.preventDefault();pause()}
  else if(e.key==='u'||e.key==='U')undo();
+ else if(e.key==='r'||e.key==='R')randomNext();
 });
 render();
 
