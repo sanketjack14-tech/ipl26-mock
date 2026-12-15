@@ -3,7 +3,8 @@
 A multiplayer mock IPL auction. Nobody needs an account.
 
 - **Auctioneer:** open the site on a laptop or TV. You get a room code, a link and a QR code.
-- **Players:** open the link or scan the QR code on a phone, type a name, pick a franchise and bid.
+- **Team owners:** each franchise has its own invite code, for example `G335EF-7KQ2`. In *Users & setup → Team invite codes* you copy a team's link or show its QR code, and send it only to that team's owner. They open it on their phone, type their name, and can then bid for that team only. If a code reaches the wrong person, press **New code**: the old code stops working and anyone who joined with it is removed.
+- **Watchers:** the plain room link lets anyone follow the auction live, but they can't bid.
 
 ## Rules built in
 - Purses and open slots for the 10 franchises as reported after retentions (₹295.60 Cr, 66 slots, 25 overseas). You can edit them in *Users & setup*.

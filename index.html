@@ -187,9 +187,11 @@ body.client .mybar{position:sticky;bottom:8px;z-index:5;box-shadow:0 6px 24px #0
  <section id="v-setup" hidden>
   <div class="grid2">
    <div class="panel">
-    <h2>Online now</h2>
-    <p class="note">People connected with the room code. When someone picks a franchise on their device they are attached to it automatically; change or remove them here.</p>
-    <label style="display:flex;gap:6px;align-items:center;margin:6px 0"><input type="checkbox" id="cfg-a">Attach people to the franchise they pick automatically</label>
+    <h2>Team invite codes</h2>
+    <p class="note">Send each owner only their own team's link or code. Whoever joins with it bids for that team, and nobody can bid without one. If a code reaches the wrong person, press New code: the old one stops working and anyone who joined with it is removed.</p>
+    <div class="scroll"><table id="ktable"></table></div>
+    <div class="row" style="margin-top:8px"><button class="b sm" id="cpall">Copy all invites</button><span class="note" id="cpallmsg"></span></div>
+    <h3 style="margin-top:16px">Connected now</h3>
     <div class="scroll"><table id="otable"></table></div>
    </div>
    <div class="panel">
@@ -235,7 +237,7 @@ body.client .mybar{position:sticky;bottom:8px;z-index:5;box-shadow:0 6px 24px #0
     <p class="note">Clears every sale, bid and user and restores the reported purses and the sample pool.</p>
     <div class="row"><button class="b p" id="reset">Reset whole auction</button><button class="b" id="newcode">New room code</button></div>
     <h3 style="margin-top:16px">Joining someone else's auction?</h3>
-    <form class="row" id="joinf"><label>Room code<input id="joinc" maxlength="8" style="width:130px;text-transform:uppercase"></label><button class="b">Join</button></form>
+    <form class="row" id="joinf"><label>Room or team invite code<input id="joinc" maxlength="14" style="width:170px;text-transform:uppercase" placeholder="G335EF-7KQ2"></label><button class="b">Join</button></form>
    </div>
   </div>
  </section>
@@ -322,7 +324,16 @@ if(mode==='host'){try{S=JSON.parse(lsGet(KEY))}catch(e){}}
 S=fix(S&&S.teams?S:fresh());if(mode==='host')pauseLive(S);
 const isHost=()=>mode==='host';
 const saveLocal=()=>lsSet(KEY,JSON.stringify(S));
-const conns=new Map(); // host: peer id -> {c, uid, nick, want}
+const conns=new Map(); // host: peer id -> {c, uid, nick}
+const mkKey=()=>Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('');
+let KEYS={};try{KEYS=JSON.parse(lsGet('ipl27-keys'))||{}}catch(e){}
+function ensureKeys(){let ch=false;for(const t of S.teams)if(!KEYS[t.id]){KEYS[t.id]=mkKey();ch=true}if(ch)lsSet('ipl27-keys',JSON.stringify(KEYS))}
+if(mode==='host')ensureKeys();
+const baseUrl=()=>location.origin+location.pathname;
+const extra=()=>PEEROPTS.host?'&peerhost='+PEEROPTS.host+'&peerport='+PEEROPTS.port:'';
+const teamLink=t=>baseUrl()+'?room='+code+'&key='+KEYS[t]+extra();
+let myKey=((QS.get('key')||lsGet('ipl27-key-'+ROOMQ)||'')+'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,4);
+let keyMsg='';
 let bcastT=null;
 function push(){if(mode!=='host'||bcastT)return;bcastT=setTimeout(()=>{bcastT=null;const m={t:'state',s:S,at:Date.now(),on:conns.size+1};for(const x of conns.values())try{if(x.c.open)x.c.send(m)}catch(e){}},40)}
 function commit(){if(!isHost())return;saveLocal();push();render()}
@@ -484,7 +495,7 @@ function renderStage(){
  ${ov&&t&&c.bid>S.cfg.cap?`<div class="warn">Above the overseas cap of ${fmt(S.cfg.cap)}: the excess goes to BCCI player welfare.</div>`:''}`;
  tick();
 }
-let want=null,pending=null,nick='';
+let pending=null,nick='';
 const me=()=>myUid?S.users.find(u=>u.uid===myUid):null;
 function renderMine(){
  const el=$('#mybar');
@@ -496,9 +507,12 @@ function renderMine(){
  if(!u){
   if(document.activeElement&&document.activeElement.id==='nick')return;
   el.style.removeProperty('--c');
-  el.innerHTML=`<div style="flex:1 1 300px"><h3>Join a franchise to bid</h3><div class="row"><label>Your name<input id="nick" value="${esc(nick)}" placeholder="Shown to everyone"></label></div>
-  <div class="pick" style="margin-top:8px">${S.teams.map(t=>`<button class="b sm" data-want="${esc(t.id)}"${want===t.id?' style="outline:3px solid var(--acc)"':''}>${chip(t)} ${esc(t.short)}</button>`).join('')}</div>
-  ${want?`<p class="note">Asked to join ${esc(want)}. Waiting for the auctioneer to attach you…</p>`:''}</div>`;
+  if(document.activeElement&&document.activeElement.id==='mykey')return;
+  el.innerHTML=`<form id="joinme" style="flex:1 1 300px"><h3>${myKey&&!keyMsg?'Claim your franchise':'You\u2019re watching'}</h3>
+  <p class="note" style="margin:0 0 8px">${keyMsg?esc(keyMsg):myKey?'Type your name and join. Your team comes from the invite you were sent.':'To bid, enter the team invite code the auctioneer sent you.'}</p>
+  <div class="row"><label>Your name<input id="nick" value="${esc(nick)}" placeholder="Shown to everyone" maxlength="40"></label>
+  <label>Team invite code<input id="mykey" value="${esc(myKey)}" maxlength="4" style="width:90px;text-transform:uppercase" placeholder="7KQ2"></label>
+  <button class="b p">Join my team</button></div></form>`;
   return;
  }
  const t=team(u.team);el.style.setProperty('--c',col(t.color));
@@ -558,25 +572,36 @@ function renderPool(){
 }
 function renderOnline(){
  const el=$('#otable'),ps=[...conns.values()];
- el.innerHTML=ps.length?`<thead><tr><th>Person</th><th>Asked for</th><th>Franchise</th></tr></thead><tbody>${ps.map(p=>{
+ el.innerHTML=ps.length?`<thead><tr><th>Person</th><th>Franchise</th></tr></thead><tbody>${ps.map(p=>{
   const u=p.uid&&S.users.find(x=>x.uid===p.uid);
-  return `<tr><td><span class="dot"></span>${esc(p.nick||(u&&uname(u))||'Someone')}</td><td>${esc(p.want||'–')}</td>
+  return `<tr><td><span class="dot"></span>${esc(p.nick||(u&&uname(u))||'Someone')}</td>
   <td>${p.uid?`<select data-link="${esc(p.uid)}" data-nick="${esc(p.nick)}">${teamOpts(u&&u.team,'Not attached')}</select>`:'…'}</td></tr>`}).join('')}</tbody>`
-  :'<tbody><tr><td class="note">Nobody has joined yet. Share the room code or link.</td></tr></tbody>';
+  :'<tbody><tr><td class="note">Nobody has joined yet.</td></tr></tbody>';
+ const users=t=>S.users.filter(u=>u.uid&&u.team===t.id).map(uname);
+ $('#ktable').innerHTML=`<thead><tr><th>Team</th><th>Invite code</th><th>Joined</th><th></th></tr></thead><tbody>${S.teams.map(t=>`<tr><td>${chip(t)}</td><td><b style="font-variant-numeric:tabular-nums">${esc(code)}-${esc(KEYS[t.id]||'')}</b></td><td>${esc(users(t).join(', ')||'–')}</td>
+ <td><div class="row"><button class="b sm" data-cpk="${esc(t.id)}">Copy link</button><button class="b sm" data-qrk="${esc(t.id)}">QR</button><button class="b sm" data-rvk="${esc(t.id)}">New code</button></div></td></tr>`).join('')}</tbody>`;
+}
+function inviteText(t){const tm=team(t);return `${tm.name} – IPL mock auction\nJoin: ${teamLink(t)}\nOr open ${baseUrl()} and use code ${code}-${KEYS[t]}`}
+function revoke(t){
+ KEYS[t]=mkKey();lsSet('ipl27-keys',JSON.stringify(KEYS));
+ const gone=S.users.filter(u=>u.uid&&u.team===t);S.users=S.users.filter(u=>!(u.uid&&u.team===t));
+ for(const x of conns.values())if(gone.some(u=>u.uid===x.uid))try{x.c.send({t:'bad',why:'Your invite for this team was replaced. Ask the auctioneer for the new code.'})}catch(e){}
+ log('New invite code for '+t+(gone.length?' – '+gone.map(uname).join(', ')+' removed':''));commit();
 }
 function renderInvite(){
  if(mode!=='host')return;
- const link=location.origin+location.pathname+'?room='+code+(PEEROPTS.host?'&peerhost='+PEEROPTS.host+'&peerport='+PEEROPTS.port:'');
+ const link=baseUrl()+'?room='+code+extra();
  let qr='';try{const q=qrcode(0,'M');q.addData(link);q.make();qr=q.createSvgTag({cellSize:4,margin:2,scalable:true})}catch(e){}
  const st={live:'Live – phones can join',starting:'Starting…',busy:'Reclaiming this code…',offline:'Offline – retrying'}[netState]||netState;
- $('#invite').innerHTML=`<h2>Invite players</h2><div class="row" style="align-items:center;gap:16px"><div class="qr">${qr}</div>
+ $('#invite').innerHTML=`<h2>Watch link</h2><p class="note" style="margin-top:0">Anyone can watch with this. Team owners need their own invite from <b>Users &amp; setup → Team invite codes</b>.</p><div class="row" style="align-items:center;gap:16px"><div class="qr">${qr}</div>
  <div><div class="note">Room code</div><div class="code">${esc(code)}</div><div class="note"><span class="dot${netState==='live'?'':' off'}"></span>${esc(st)} · ${conns.size} joined</div>
  <div class="row" style="margin-top:8px"><button class="b sm" id="cplink">Copy link</button></div><div class="note" id="cpmsg" style="word-break:break-all">${esc(link)}</div></div></div>`;
+ $('#cpall').onclick=async()=>{try{await navigator.clipboard.writeText(S.teams.map(t=>inviteText(t.id)).join('\n\n'));$('#cpallmsg').textContent='Copied all 10 invites.'}catch(e){dialog('All invites',`<textarea readonly style="min-height:300px">${esc(S.teams.map(t=>inviteText(t.id)).join('\n\n'))}</textarea>`)}};
  $('#cplink').onclick=async()=>{try{await navigator.clipboard.writeText(link);$('#cpmsg').textContent='Copied: '+link}catch(e){}};
 }
 function renderSetup(){
  if(!isHost())return;
- if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#v-setup'))return; // don't rebuild a field being typed in
+ const ae=document.activeElement;if(ae&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName)&&ae.closest('#v-setup'))return; // don't rebuild a field being typed in
  $('#au-t').innerHTML=teamOpts();
  const onl=new Set([...conns.values()].map(p=>p.uid).filter(Boolean));
  $('#utable').innerHTML=S.users.length?`<thead><tr><th>User</th><th>Franchise</th><th></th></tr></thead><tbody>${S.users.map(u=>`<tr><td>${u.uid?`<span class="dot${onl.has(u.uid)?'':' off'}"></span>`:''}${esc(uname(u))}${u.uid?' <span class="note">own device</span>':''}</td><td><select data-ut="${esc(u.id)}">${teamOpts(u.team)}</select></td><td><button class="b sm" data-ud="${esc(u.id)}">Remove</button></td></tr>`).join('')}</tbody>`:'<tbody><tr><td class="note">No users yet. Add a name and pick a franchise, or share the link so people can join from their own phones.</td></tr></tbody>';
@@ -585,7 +610,7 @@ function renderSetup(){
   <td><input type="number" min="0" max="25" style="width:70px" data-tf="squad" data-t="${esc(t.id)}" value="${t.squad}"></td>
   <td><input type="number" min="0" max="8" style="width:70px" data-tf="os" data-t="${esc(t.id)}" value="${t.os}"></td>
   <td>${25-t.squad} (${8-t.os} OS)</td><td><input style="width:100%;min-width:220px" data-tf="core" data-t="${esc(t.id)}" value="${esc(t.core)}"></td></tr>`).join('')}</tbody>`;
- $('#cfg-s').value=S.cfg.secs;$('#cfg-c').value=S.cfg.cap/100;$('#cfg-g').checked=S.cfg.guard;$('#cfg-a').checked=S.cfg.auto;
+ $('#cfg-s').value=S.cfg.secs;$('#cfg-c').value=S.cfg.cap/100;$('#cfg-g').checked=S.cfg.guard;
  renderOnline();
 }
 function render(){
@@ -617,7 +642,6 @@ function myBid(){
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.id==='mybid'){myBid();return}
- if(b.dataset.want){want=b.dataset.want;const n=$('#nick');nick=n?n.value.trim().slice(0,40):nick;lsSet('ipl27-nick',nick);sendJoin();renderMine();return}
  if(b.dataset.v){show(b.dataset.v);return}
  if(!isHost())return;
  if(b.dataset.bid){bid(b.dataset.bid);return}
@@ -625,6 +649,9 @@ document.addEventListener('click',e=>{
  if(b.dataset.sale){editSale(b.dataset.sale);return}
  if(b.dataset.up){startLot(b.dataset.up);show('floor');return}
  if(b.dataset.ep){editPlayer(b.dataset.ep);return}
+ if(b.dataset.cpk){const t=b.dataset.cpk;navigator.clipboard.writeText(inviteText(t)).then(()=>{b.textContent='Copied'},()=>dialog('Invite for '+t,`<textarea readonly>${esc(inviteText(t))}</textarea>`));return}
+ if(b.dataset.qrk){const t=b.dataset.qrk;let qr='';try{const q=qrcode(0,'M');q.addData(teamLink(t));q.make();qr=q.createSvgTag({cellSize:6,margin:2,scalable:true})}catch(e){}dialog(team(t).name+' invite',`<div class="qr" style="display:grid;place-items:center">${qr.replace('<svg','<svg style="width:260px;height:260px"')}</div><p class="code" style="text-align:center">${esc(code)}-${esc(KEYS[t])}</p><p class="note">Only the ${esc(team(t).short)} owner should scan this.</p>`);return}
+ if(b.dataset.rvk){const t=b.dataset.rvk;dialog('New code for '+t+'?','<p>The current invite stops working and anyone who joined with it is removed from this team.</p>',()=>revoke(t),'New code');return}
  if(b.dataset.ud){S.users=S.users.filter(u=>u.id!==b.dataset.ud);commit();return}
 });
 function show(v){
@@ -640,7 +667,6 @@ document.addEventListener('change',e=>{
  else if(el.id==='cfg-s'){S.cfg.secs=Math.max(5,Math.min(120,parseInt(el.value)||30));commit()}
  else if(el.id==='cfg-c'){S.cfg.cap=cr(el.value)||0;commit()}
  else if(el.id==='cfg-g'){S.cfg.guard=el.checked;commit()}
- else if(el.id==='cfg-a'){S.cfg.auto=el.checked;commit()}
 });
 function link(id,tid,nk){
  let u=S.users.find(x=>x.uid===id);
@@ -650,7 +676,11 @@ function link(id,tid,nk){
  log(uname(u)+' joined '+tid);commit();
 }
 $('#q').addEventListener('input',renderPool);
-document.addEventListener('input',e=>{if(e.target.id==='nick')nick=e.target.value.trim().slice(0,40)});$('#qf').addEventListener('change',renderPool);
+document.addEventListener('input',e=>{if(e.target.id==='nick')nick=e.target.value.trim().slice(0,40)});
+document.addEventListener('submit',e=>{if(e.target.id!=='joinme')return;e.preventDefault();
+ nick=$('#nick').value.trim().slice(0,40);myKey=$('#mykey').value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,4);
+ lsSet('ipl27-nick',nick);lsSet('ipl27-key-'+code,myKey);keyMsg=myKey?'':'Enter the 4-character code from your invite.';
+ document.activeElement.blur();sendJoin();renderMine()});$('#qf').addEventListener('change',renderPool);
 $('#addu').addEventListener('submit',e=>{e.preventDefault();const n=$('#au-n').value.trim();if(!n)return;S.users.push({id:uid(),name:n,team:$('#au-t').value});$('#au-n').value='';log(n+' joined '+team($('#au-t').value).short);$('#au-n').blur();commit()});
 $('#ap-r').innerHTML=Object.entries(ROLES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
 $('#ap-b').innerHTML=BASES.map(b=>`<option value="${b}"${b===200?' selected':''}>${fmt(b)}</option>`).join('');
@@ -677,17 +707,18 @@ document.addEventListener('keydown',e=>{
 render();
 
 // ---------- live: host serves phones over WebRTC (PeerJS) ----------
-const seen={};let peer=null,conn=null,retryT=null;
+const seen={};let peer=null,conn=null,retryT=null,joinSent=false;
 nick=lsGet('ipl27-nick')||'';
-function sendJoin(){if(conn&&conn.open)try{conn.send({t:'join',uid:myUid,nick,want})}catch(e){}}
+function sendJoin(){if(conn&&conn.open)try{conn.send({t:'join',uid:myUid,nick,key:myKey})}catch(e){}}
 const str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
 function hostMsg(id,d){
  const x=conns.get(id);if(!x||!d||typeof d!=='object')return;
  if(d.t==='join'){
-  x.uid=str(d.uid,40);x.nick=str(d.nick,40);x.want=str(d.want,8)||null;
+  x.uid=str(d.uid,40);x.nick=str(d.nick,40);
+  const key=str(d.key,4).toUpperCase(),tid=key&&Object.keys(KEYS).find(t=>KEYS[t]===key&&team(t));
   const u=x.uid&&S.users.find(y=>y.uid===x.uid);
-  if(u&&x.nick&&u.name!==x.nick){u.name=x.nick;commit()}
-  else if(!u&&x.uid&&S.cfg.auto&&x.want&&team(x.want))link(x.uid,x.want,x.nick);
+  if(key&&!tid){try{x.c.send({t:'bad',why:'That invite code isn\u2019t valid. Check it with the auctioneer.'})}catch(e){}}
+  if(tid&&x.uid&&(!u||u.team!==tid||(x.nick&&u.name!==x.nick)))link(x.uid,tid,x.nick);
   else {renderHead();renderSetup();renderInvite()}
  }else if(d.t==='bid'){
   if(d.n===seen[id])return;seen[id]=d.n;
@@ -725,16 +756,17 @@ function connect(){
  if(!peer||peer.destroyed||peer.disconnected)return schedule();
  if(conn){try{conn.close()}catch(e){}}
  const c=conn=peer.connect(peerId(code),{reliable:true});
- c.on('open',()=>{if(c!==conn)return;netState='live';banner('');sendJoin();renderMine()});
- c.on('data',d=>{if(c!==conn||!d||d.t!=='state'||!d.s||!d.s.teams)return;
+ c.on('open',()=>{if(c!==conn)return;netState='live';banner('');joinSent=false;if(myKey&&nick){joinSent=true;sendJoin()}else try{c.send({t:'join',uid:myUid,nick})}catch(e){};renderMine()});
+ c.on('data',d=>{if(c!==conn||!d)return;if(d.t!=='bad'&&(d.t!=='state'||!d.s||!d.s.teams))return;
+  if(d.t==='bad'){keyMsg=str(d.why,200)||'Invite not accepted.';myKey='';lsSet('ipl27-key-'+code,'');renderMine();return}
   S=fix(d.s);skew=(+d.at||Date.now())-Date.now();onlineN=+d.on||0;gotState=true;
   if(pending&&S.cur&&(S.cur.seq!==pending.lot||S.cur.bid>=pending.amt))pending=null;
-  if(!me()&&want)sendJoin();
+  if(!me()&&myKey&&nick&&!keyMsg&&!joinSent){joinSent=true;sendJoin()}
   render()});
  c.on('close',()=>{if(c!==conn)return;conn=null;banner('Lost the auctioneer\u2019s screen. Reconnecting…');renderMine();schedule()});
 }
 $('#newcode').onclick=()=>dialog('New room code?','<p>Everyone connected now is dropped and has to join again with the new code.</p>',()=>{code=mkCode();lsSet('ipl27-room',code);for(const x of conns.values())try{x.c.close()}catch(e){};conns.clear();if(peer)peer.destroy();startHost()},'New code');
-$('#joinf').addEventListener('submit',e=>{e.preventDefault();const c=$('#joinc').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c)location.search='?room='+c});
+$('#joinf').addEventListener('submit',e=>{e.preventDefault();const v=$('#joinc').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(v.length>=6)location.search='?room='+v.slice(0,6)+(v.length>=10?'&key='+v.slice(6,10):'')});
 if(typeof Peer==='undefined')banner('The connection library didn\u2019t load, so phones can\u2019t join. This screen still works on its own.');
 else if(mode==='host')startHost();else startClient();
 render();
