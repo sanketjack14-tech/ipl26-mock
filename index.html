@@ -149,7 +149,7 @@ body.client .mybar{position:sticky;bottom:8px;z-index:5;box-shadow:0 6px 24px #0
    </div>
   </div>
  </section>
- <section id="v-teams" hidden><div class="teams" id="teamcards"></div></section>
+ <section id="v-teams" hidden><div class="row host-only" style="margin-bottom:14px"><button class="b p" data-dl="players">Download results: all players</button><button class="b" data-dl="teams">Download team summary</button><span class="note">Spreadsheet files (CSV) that open in Excel or Google Sheets.</span></div><div class="teams" id="teamcards"></div></section>
  <section id="v-pool" hidden>
   <div class="panel">
    <div class="row" style="justify-content:space-between">
@@ -228,6 +228,7 @@ body.client .mybar{position:sticky;bottom:8px;z-index:5;box-shadow:0 6px 24px #0
   <div class="grid2" style="margin-top:16px">
    <div class="panel">
     <h2>Save or move this auction</h2>
+    <div class="row host-only" style="margin-bottom:10px"><button class="b p" data-dl="players">Download results: all players</button><button class="b" data-dl="teams">Download team summary</button><span class="note">Spreadsheet files (CSV) that open in Excel or Google Sheets.</span></div>
     <p class="note">Everything saves in this browser automatically. Copy the state to keep a backup or carry it to another device.</p>
     <textarea id="io"></textarea>
     <div class="row" style="margin-top:8px"><button class="b" id="exp">Copy state</button><button class="b" id="imp">Load pasted state</button><span class="note" id="iomsg"></span></div>
@@ -549,6 +550,27 @@ function renderBoard(){
   S.teams.map(t=>{const s=tstat(t);return `<tr><td>${chip(t)}</td><td class="n">${fmt(s.left)}</td><td class="n">${s.squad}/25</td><td class="n">${s.os}/8</td></tr>`}).join('')}</tbody></table>`;
  $('#log').innerHTML=S.log.slice(0,120).map(l=>`<li><time>${esc(l.t)}</time>${esc(l.txt)}</li>`).join('')||'<li class="note">Nothing yet.</li>';
 }
+function csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{v=v==null?'':String(v);if(/^[=+\-@]/.test(v))v="'"+v;return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')).join('\r\n')}
+const crn=L=>(L/100).toFixed(2);
+function download(kind){
+ let rows,name;
+ if(kind==='players'){
+  const st={sold:'Sold',unsold:'Unsold',pool:'Not auctioned',live:'On the block'};
+  const ps=S.players.slice().sort((a,b)=>(a.status==='sold'?0:a.status==='unsold'?1:2)-(b.status==='sold'?0:b.status==='unsold'?1:2)||(b.price-a.price)||setKey(a)-setKey(b));
+  rows=[['Player','Country','Overseas','Role','Set','Base price (Cr)','Status','Team','Team name','Owner(s)','Sold for (Cr)','Paid to player (Cr)','To BCCI welfare (Cr)']]
+   .concat(ps.map(p=>{const t=p.status==='sold'&&team(p.team),cap=os(p)&&p.price>S.cfg.cap;
+    return [p.name,p.country,os(p)?'Yes':'No',roleName(p),setName(p),crn(p.base),st[p.status]||p.status,t?t.short:'',t?t.name:'',t?owners(t).join(' / '):'',t?crn(p.price):'',t?crn(cap?S.cfg.cap:p.price):'',t&&cap?crn(p.price-S.cfg.cap):'']}));
+  name='ipl-auction-players';
+ }else{
+  rows=[['Team','Team name','Owner(s)','Purse at start (Cr)','Spent in auction (Cr)','Purse left (Cr)','Bought','Squad size','Overseas in squad','Slots left','Overseas slots left','Below 18 minimum?','Most expensive buy','Players bought (price in Cr)']]
+   .concat(S.teams.map(t=>{const s=tstat(t),top=s.b.slice().sort((a,b)=>b.price-a.price)[0];
+    return [t.short,t.name,owners(t).join(' / '),crn(t.purse),crn(s.spent),crn(s.left),s.b.length,s.squad,s.os,25-s.squad,8-s.os,s.squad<18?'Yes – needs '+(18-s.squad):'No',top?top.name+' ('+crn(top.price)+')':'',s.b.map(p=>p.name+' ('+crn(p.price)+')').join('; ')]}));
+  name='ipl-auction-teams';
+ }
+ const d=new Date(),stamp=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv(rows)],{type:'text/csv;charset=utf-8'}));a.download=name+'-'+stamp+'.csv';
+ document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+}
 function renderTeams(){
  const h=isHost();
  $('#teamcards').innerHTML=S.teams.map(t=>{const s=tstat(t),o=owners(t);
@@ -652,6 +674,7 @@ document.addEventListener('click',e=>{
  if(b.dataset.cpk){const t=b.dataset.cpk;navigator.clipboard.writeText(inviteText(t)).then(()=>{b.textContent='Copied'},()=>dialog('Invite for '+t,`<textarea readonly>${esc(inviteText(t))}</textarea>`));return}
  if(b.dataset.qrk){const t=b.dataset.qrk;let qr='';try{const q=qrcode(0,'M');q.addData(teamLink(t));q.make();qr=q.createSvgTag({cellSize:6,margin:2,scalable:true})}catch(e){}dialog(team(t).name+' invite',`<div class="qr" style="display:grid;place-items:center">${qr.replace('<svg','<svg style="width:260px;height:260px"')}</div><p class="code" style="text-align:center">${esc(code)}-${esc(KEYS[t])}</p><p class="note">Only the ${esc(team(t).short)} owner should scan this.</p>`);return}
  if(b.dataset.rvk){const t=b.dataset.rvk;dialog('New code for '+t+'?','<p>The current invite stops working and anyone who joined with it is removed from this team.</p>',()=>revoke(t),'New code');return}
+ if(b.dataset.dl){download(b.dataset.dl);return}
  if(b.dataset.ud){S.users=S.users.filter(u=>u.id!==b.dataset.ud);commit();return}
 });
 function show(v){
