@@ -305,9 +305,13 @@ function pauseLive(s){if(s.cur&&!s.cur.paused){s.cur.paused=true;s.cur.rem=s.cfg
 // client: opened with ?room=CODE; shows the host's state and sends bids
 const QS=new URLSearchParams(location.search);
 const ROOMQ=(QS.get('room')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
-const PEEROPTS=QS.get('peerhost')?{host:QS.get('peerhost'),port:+(QS.get('peerport')||9000),path:'/',secure:false}:{};
+const ICE={config:{iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']},
+ {urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'},
+ {urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}]}};
+const PEEROPTS=Object.assign({},ICE,QS.get('peerhost')?{host:QS.get('peerhost'),port:+(QS.get('peerport')||9000),path:'/',secure:false}:{});
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 const mkCode=()=>Array.from({length:6},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('');
+let tries=0,watch=null;
 let mode=ROOMQ?'client':'host',S=null,skew=0,gotState=false,netState='starting',onlineN=0;
 let myUid=lsGet('ipl27-uid');if(!myUid){myUid=uid()+uid();lsSet('ipl27-uid',myUid)}
 let code=ROOMQ||lsGet('ipl27-room');if(!code){code=mkCode();lsSet('ipl27-room',code)}
@@ -498,7 +502,7 @@ function renderHead(){
 }
 function renderStage(){
  const c=S.cur,el=$('#stage');
- if(mode==='client'&&!gotState){el.innerHTML=`<div class="pname">Joining room ${esc(code)}…</div><p class="lead">${netState==='nohost'?'The auction host isn\u2019t online yet. Keep this page open – it keeps trying.':'Connecting to the auctioneer\u2019s screen.'}</p>`;return}
+ if(mode==='client'&&!gotState){el.innerHTML=`<div class="pname">Joining room ${esc(code)}…</div><p class="lead">${netState==='nohost'?'The auction host isn\u2019t online yet. Keep this page open – it keeps trying.':netState==='signal'?'Reaching the connection service…':netState==='opening'?'Found the auction – opening a connection to the auctioneer\u2019s screen…':netState!=='retry'?'Connecting to the auctioneer\u2019s screen.':'Still trying (attempt '+tries+'). If this keeps showing, switch between Wi-Fi and mobile data and reload.'}</p>`;return}
  if(!c){
   const l=S.last&&player(S.last.pid);
   if(l){const t=l.team&&team(l.team);
@@ -810,8 +814,11 @@ function startHost(){
  });
 }
 function startClient(){
+ tries++;clearTimeout(watch);
+ watch=setTimeout(()=>{if(conn&&conn.open&&gotState)return;try{if(conn)conn.close()}catch(e){}conn=null;try{peer.destroy()}catch(e){}netState='retry';renderStage();startClient()},15000);
+ netState=tries>1?'retry':'signal';if(!gotState)renderStage();
  peer=new Peer(Object.assign({debug:0},PEEROPTS));
- peer.on('open',connect);
+ peer.on('open',()=>{if(netState!=='nohost'){netState='opening';if(!gotState)renderStage()}connect()});
  peer.on('error',e=>{
   if(e.type==='peer-unavailable'){netState='nohost';if(!gotState)renderStage();else banner('The auctioneer\u2019s screen went offline. Reconnecting…');schedule()}
   else if(['network','server-error','socket-error','socket-closed'].includes(e.type)){banner('Connection problem. Retrying…');schedule()}
@@ -823,7 +830,8 @@ function connect(){
  if(!peer||peer.destroyed||peer.disconnected)return schedule();
  if(conn){try{conn.close()}catch(e){}}
  const c=conn=peer.connect(peerId(code),{reliable:true});
- c.on('open',()=>{if(c!==conn)return;netState='live';banner('');joinSent=false;if(myKey&&nick){joinSent=true;sendJoin()}else try{c.send({t:'join',uid:myUid,nick})}catch(e){};renderMine()});
+ c.on('open',()=>{if(c!==conn)return;netState='live';tries=0;banner('');joinSent=false;if(myKey&&nick){joinSent=true;sendJoin()}else try{c.send({t:'join',uid:myUid,nick})}catch(e){};renderMine()});
+ c.on('error',()=>{});
  c.on('data',d=>{if(c!==conn||!d)return;if(d.t!=='bad'&&(d.t!=='state'||!d.s||!d.s.teams))return;
   if(d.t==='bad'){keyMsg=str(d.why,200)||'Invite not accepted.';myKey='';lsSet('ipl27-key-'+code,'');renderMine();return}
   S=fix(d.s);skew=(+d.at||Date.now())-Date.now();onlineN=+d.on||0;gotState=true;
